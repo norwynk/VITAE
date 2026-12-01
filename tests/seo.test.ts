@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const load = async () => {
@@ -33,10 +34,18 @@ describe('search engines', () => {
     expect(config.indexable()).toBe(true);
     const r = robots();
     expect(r.sitemap).toBe('https://www.prick.co.za/sitemap.xml');
-    expect(r.rules).toMatchObject({ allow: '/', disallow: expect.arrayContaining(['/app', '/start', '/shop', '/pens/', '/find-your-prick', '/api/']) });
+    // Private pages are left crawlable so Google can see their noindex tag; only the API is blocked.
+    expect(r.rules).toMatchObject({ allow: '/', disallow: ['/api/'] });
     const urls = sitemap().map((u) => u.url);
     expect(urls).toContain('https://www.prick.co.za/men');
     expect(urls).toEqual(expect.arrayContaining(['https://www.prick.co.za/happy-hormones', 'https://www.prick.co.za/royal-prick']));
     expect(urls.some((u) => /\/(app|start|shop|pens|find-your-prick)/.test(u))).toBe(false);
   });
+
+  it.each(['src/app/app/page.tsx', 'src/app/start/page.tsx', 'src/app/happy-hormones/start/page.tsx', 'src/app/shop/page.tsx', 'src/app/find-your-prick/page.tsx', 'src/app/pens/[slug]/page.tsx'])(
+    '%s tells search engines not to index it',
+    (file) => {
+      expect(readFileSync(file, 'utf8')).toMatch(/robots: \{ index: false/);
+    },
+  );
 });
