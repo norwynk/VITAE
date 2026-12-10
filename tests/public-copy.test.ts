@@ -42,8 +42,14 @@ const ingredients = RANGE.products.flatMap((p) => p.active_ingredient.split(/[+/
 const names = RANGE.products.map((p) => p.name);
 const goalCopy = JSON.stringify([...GOALS, ...GOALS.map((g) => goalForSide(g, 'men')), ...MEN_GOALS]);
 
-/** Code every visitor downloads. It must not carry the pen list, even out of sight. */
-const PUBLIC_CODE = ['src/brand/side.ts', 'src/brand/goals.ts', 'src/hooks/useSide.ts', 'src/components/screening/Questionnaire.tsx', 'src/components/member/FitMoment.tsx', 'src/components/brand/GoalCards.tsx'];
+/**
+ * Code every visitor downloads. It must not carry the pen list, even out of sight.
+ * The screening itself is left out on purpose since 2026-12-10: once someone has
+ * answered everything, its last screen recommends their pen and asks that pen's
+ * safety questions, so the request goes to the doctor in one go (founder's
+ * decision; naming pens and peptides was cleared by the attorney on 2026-12-04).
+ */
+const PUBLIC_CODE = ['src/brand/side.ts', 'src/brand/goals.ts', 'src/hooks/useSide.ts', 'src/components/member/FitMoment.tsx', 'src/components/brand/GoalCards.tsx'];
 
 describe('what a visitor can read', () => {
   it.each(PUBLIC_CODE)('%s carries no pen data', (file) => {

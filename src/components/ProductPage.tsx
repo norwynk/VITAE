@@ -17,7 +17,7 @@ import RANGE from '@/brand/range.json';
 import { BySide } from './brand/BySide';
 import { PenStage } from './brand/Pen';
 import { PenCard } from './brand/PenCard';
-import { ShortlistButton } from './brand/ShortlistButton';
+import { ShortlistButton, usePenHref } from './brand/ShortlistButton';
 import { worldStyle } from './brand/worldStyle';
 import { BrandPage } from './site/BrandPage';
 
@@ -49,6 +49,7 @@ export function ProductPage({ slug, initialPens }: { slug: string; initialPens?:
     setScreenedHere(rememberedGoals() !== null);
   }, []);
   const screened = signedIn || screenedHere;
+  const penHref = usePenHref(slug);
 
   useEffect(() => {
     const onScroll = () => setStuck(window.scrollY > window.innerHeight * 0.7);
@@ -72,7 +73,7 @@ export function ProductPage({ slug, initialPens }: { slug: string; initialPens?:
 
   const { treatment: t, brand } = pen;
   const needsApproval = t.requiresClinicianApproval || t.requiresPrescription;
-  const startHref = `/app?pen=${t.slug}`;
+  const startHref = penHref;
   const truth = t.productTruth ?? {};
   const safety = penSafety(t.slug);
   const certs = PEN_CERTIFICATES[t.slug];
@@ -281,7 +282,7 @@ export function ProductPage({ slug, initialPens }: { slug: string; initialPens?:
                 A private questionnaire about you, your health history, current medication and lifestyle, and what you are
                 hoping for. Your answers go to your clinician only, not to delivery or support staff.
               </p>
-              <Link href={startHref} className="link-arrow">Ask my clinician</Link>
+              <Link href={startHref} className="link-arrow">Start with {t.name}</Link>
             </div>
           </section>
           )}
@@ -304,7 +305,7 @@ export function ProductPage({ slug, initialPens }: { slug: string; initialPens?:
             </div>
             {screened ? (
               <ol className="checklist" style={{ margin: 0 }}>
-                <li>Tap “Ask my clinician” and answer a short safety check for {t.name}.</li>
+                <li>Tap “Get this pen” and answer a couple of safety questions for {t.name}.</li>
                 <li>Your clinician reads it with the screening you&apos;ve already sent, and decides.</li>
                 <li>If they approve it, your care team arranges your first pen. It arrives cold, with everything you need.</li>
               </ol>
@@ -376,7 +377,7 @@ export function ProductPage({ slug, initialPens }: { slug: string; initialPens?:
         <div className={`sticky-cta${stuck ? ' show' : ''}`}>
           <strong className="display" style={{ fontSize: '1.3rem' }}>{t.name}</strong>
           <Link href={startHref} className="btn product-hero__cta">
-            Ask my clinician
+            Get this pen
           </Link>
         </div>
       </div>

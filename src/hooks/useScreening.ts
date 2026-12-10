@@ -17,6 +17,8 @@ export interface ScreeningState {
   destinationFrom?: 'known' | 'asked';
   /** The pens (and side) "What would you like help with?" was last filled in from. */
   helpFor?: string;
+  /** The pen they're requesting (a slug), chosen at the end of the screening. Sent with it. */
+  pens?: string[];
   /** Asked for every question, the optional ones too. Off by default: the quick version asks only what the clinician needs. */
   full?: boolean;
   /** Index of the screen they reached. */
@@ -89,6 +91,35 @@ export function rememberedGoals(): RememberedGoals | null {
     // Nothing saved.
   }
   return null;
+}
+
+/** A pen request that didn't send with the screening, kept so the account can send it. */
+const PENDING_KEY = 'prick:pending-request';
+export interface PendingRequest {
+  slug: string;
+  penAnswers: Record<string, string>;
+}
+export function savePendingRequest(p: PendingRequest) {
+  try {
+    window.localStorage.setItem(PENDING_KEY, JSON.stringify(p));
+  } catch {
+    // Storage unavailable: the account still offers the pens.
+  }
+}
+export function pendingRequest(): PendingRequest | null {
+  try {
+    const p = JSON.parse(window.localStorage.getItem(PENDING_KEY) ?? 'null');
+    return p && typeof p.slug === 'string' ? { slug: p.slug, penAnswers: p.penAnswers ?? {} } : null;
+  } catch {
+    return null;
+  }
+}
+export function clearPendingRequest() {
+  try {
+    window.localStorage.removeItem(PENDING_KEY);
+  } catch {
+    // Nothing to clear.
+  }
 }
 
 /** A screening was sent from this device before. */

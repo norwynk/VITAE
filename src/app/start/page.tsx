@@ -3,10 +3,10 @@ import { Questionnaire } from '@/components/screening/Questionnaire';
 
 export const metadata: Metadata = { title: 'Your health screening', robots: { index: false, follow: false } };
 
-type Params = { goal?: string | string[]; route?: string | string[]; stop?: string | string[]; back?: string | string[] };
+type Params = { pen?: string | string[]; goal?: string | string[]; route?: string | string[]; stop?: string | string[]; back?: string | string[] };
 const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v : undefined);
 
 export default async function Start({ searchParams }: { searchParams: Promise<Params> }) {
-  const { goal, route, stop, back } = await searchParams;
-  return <Questionnaire initialGoal={one(goal)} initialRoute={one(route)} initialStop={one(stop)} back={one(back) === '1'} />;
+  const { pen, goal, route, stop, back } = await searchParams;
+  return <Questionnaire initialPen={one(pen)} initialGoal={one(goal)} initialRoute={one(route)} initialStop={one(stop)} back={one(back) === '1'} />;
 }

@@ -62,7 +62,7 @@ export function FitMoment({
             You look like a good fit{you}.
             <span className="serif-i">Now a clinician makes the call.</span>
           </h2>
-          <p className="fit__lead">Your answers are ready to send. Your clinician may ask you a question or two before they decide.</p>
+          <p className="fit__lead">Your answers are ready. Here&apos;s the pen we&apos;d ask your doctor to approve.</p>
         </>
       )}
       {vision && !tooYoung && (
@@ -74,19 +74,19 @@ export function FitMoment({
         <ol className="fit__timeline">
           <li>
             <strong>Today</strong>
-            <span>You send your screening.</span>
+            <span>You send your screening and your pen request, together.</span>
           </li>
           <li>
-            <strong>Next</strong>
-            <span>Your clinician reads every answer.</span>
-          </li>
-          <li>
-            <strong>Then</strong>
-            <span>Their decision appears in your account.</span>
+            <strong>Within 48 hours</strong>
+            <span>A doctor reviews it and decides. If they need anything, they message you in your account.</span>
           </li>
           <li>
             <strong>If approved</strong>
-            <span>{salesOpen() ? 'Your next steps appear in your account.' : 'Your care team arranges the next steps with you.'}</span>
+            <span>{salesOpen() ? 'Order your pen from your account.' : 'Your care team phones you to arrange your pen.'}</span>
+          </li>
+          <li>
+            <strong>Then</strong>
+            <span>It arrives cold, with everything you need.</span>
           </li>
         </ol>
       )}

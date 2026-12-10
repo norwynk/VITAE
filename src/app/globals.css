@@ -1285,3 +1285,12 @@ html.door-through .side-door::after { opacity: 1; }
 .pen-match .link-arrow { color: inherit; }
 .match__facts { max-width: 46ch; margin: var(--space-2) 0; }
 .product-hero__contains { margin: 0; max-width: 46ch; padding: 0.6rem 0.8rem; border-radius: var(--radius-s, 8px); background: color-mix(in srgb, currentColor 8%, transparent); }
+.pen-match.is-chosen { outline: 4px solid var(--black); outline-offset: 3px; }
+.pen-choice { display: grid; gap: var(--space-3); margin-top: var(--space-4); }
+.pen-choice__title { font-size: var(--step-3); margin: 0; }
+.pen-choice__check { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-m); background: var(--off-white, #fff); }
+.pen-choice__check h3 { margin: 0; font-size: var(--step-1); }
+.finish__pen { display: flex; gap: var(--space-2); align-items: center; justify-content: space-between; flex-wrap: wrap; padding: var(--space-3); border-radius: var(--radius-m); background: var(--world-main); color: var(--world-ink); }
+.finish__pen strong { font-family: var(--font-display); text-transform: uppercase; font-size: var(--step-2); display: block; }
+.finish__pen .link-arrow { color: inherit; }
+.finish__sending { display: grid; gap: var(--space-2); padding: var(--space-5) 0; }
