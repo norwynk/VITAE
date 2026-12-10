@@ -21,17 +21,22 @@ export function PenMatches({
   askLinks = false,
   asked = [],
   ranked = true,
+  chosen,
+  onChoose,
 }: {
   slugs: string[];
   men?: boolean;
   /** In the account: ask the clinician about this pen here. */
   onAsk?: (slug: string) => void;
-  /** Elsewhere: "Ask my clinician" opens the account with this pen ready. */
+  /** Elsewhere: "Request this pen" opens the account with this pen ready. */
   askLinks?: boolean;
   /** Already with the clinician: no second ask. */
   asked?: string[];
   /** Best first: the first is tagged "Closest match". */
   ranked?: boolean;
+  /** In the screening: the pen they're requesting. */
+  chosen?: string;
+  onChoose?: (slug: string) => void;
 }) {
   const pens = slugs.filter((s) => PEN_BRANDS[s] && FACTS[s]);
   if (!pens.length) return null;
@@ -43,12 +48,12 @@ export function PenMatches({
         const angle = men ? MEN_ANGLES[slug] : undefined;
         const safety = penSafety(slug);
         return (
-          <li key={slug} className="pen-match" style={worldStyle(brand.colours)}>
+          <li key={slug} className={`pen-match${chosen === slug ? ' is-chosen' : ''}`} style={worldStyle(brand.colours)}>
             <div className="pen-match__art" aria-hidden="true">
               <PenStage colours={brand.colours} label={brand.penLabel} botanical={brand.botanical} angle={-56} fit={0.9} />
             </div>
             <div className="pen-match__copy">
-              {ranked && i === 0 && pens.length > 1 && <span className="pen-match__top">Closest match</span>}
+              {ranked && i === 0 && pens.length > 1 && <span className="pen-match__top">Recommended for you</span>}
               <h3 className="display pen-match__name">{facts.name}</h3>
               <p className="serif-i pen-match__hook">{angle?.hook ?? brand.hook}</p>
               <p className="pen-match__outcome">{angle?.outcome ?? brand.outcome}</p>
@@ -73,15 +78,19 @@ export function PenMatches({
                 </div>
               </dl>
               <div className="row pen-match__actions">
-                {asked.includes(slug) ? (
+                {onChoose ? (
+                  <button type="button" className={`btn small ${chosen === slug ? 'light' : 'ghost'}`} aria-pressed={chosen === slug} onClick={() => onChoose(slug)}>
+                    {chosen === slug ? '✓ Your pen' : 'Choose this one instead'}
+                  </button>
+                ) : asked.includes(slug) ? (
                   <span className="badge">With your clinician</span>
                 ) : onAsk ? (
                   <button type="button" className="btn light small" onClick={() => onAsk(slug)}>
-                    Ask my clinician
+                    Request this pen
                   </button>
                 ) : askLinks ? (
                   <Link href={`/app?pen=${slug}`} className="btn light small">
-                    Ask my clinician
+                    Request this pen
                   </Link>
                 ) : null}
                 <Link href={`/pens/${slug}`} className="link-arrow">

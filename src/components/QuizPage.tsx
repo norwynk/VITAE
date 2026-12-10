@@ -8,6 +8,7 @@ import { categoryFromScreening } from '@/brand/match';
 import { rememberedGoals } from '@/hooks/useScreening';
 import { penSafety } from '@/domain/penSafety';
 import { PenMatches } from './brand/PenMatches';
+import { usePenHref } from './brand/ShortlistButton';
 import type { Treatment } from '@/domain/model';
 import { CATEGORIES, PEN_BRANDS, feelingLine } from '@/brand/pens';
 import { CLINICIAN_MAY_SUGGEST, MAX_GOALS, QUIZ_PENS, type QuizAnswers, feelingChoices, goalsToAsk, pensIn, results, tiebreakPair, withOnlyPens } from '@/brand/quiz';
@@ -293,6 +294,7 @@ export function MatchReveal({ pen, others = [], onRestart }: { pen: BrandedPen; 
   const suggest = CLINICIAN_MAY_SUGGEST[t.slug];
   const suggestName = suggest ? PEN_BRANDS[suggest]?.penLabel : null;
   const { side } = useSide();
+  const penHref = usePenHref(t.slug);
   // Everything they need to know, up front: no clicking through to find out what it is.
   const facts = RANGE.products.find((p) => p.id === t.slug);
   const safety = penSafety(t.slug);
@@ -354,8 +356,8 @@ export function MatchReveal({ pen, others = [], onRestart }: { pen: BrandedPen; 
                 </p>
               )}
               <div className="row" style={{ marginTop: 'var(--space-3)', gap: 'var(--space-2)' }}>
-                <Link href={`/app?pen=${t.slug}`} className="btn light">
-                  Ask my clinician
+                <Link href={penHref} className="btn light">
+                  Request this pen
                 </Link>
                 <Link href={`/pens/${t.slug}`} className="btn ghost">
                   The full story

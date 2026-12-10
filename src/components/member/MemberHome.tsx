@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PURCHASE_BLOCK_MESSAGES, currentApproval, purchaseBlocks } from '@/domain/commands';
 import {
   type Address,
@@ -38,7 +38,7 @@ import { GoodToKnow, PenField } from './PenSafety';
 import { penSafety } from '@/domain/penSafety';
 import { groupsFor, invalidAnswer } from '@/domain/penQuestions';
 import { latestPenAnswers } from '@/domain/safety';
-import { useScreening } from '@/hooks/useScreening';
+import { clearPendingRequest, pendingRequest, useScreening } from '@/hooks/useScreening';
 import { OnRepeat, renewalsDue } from './OnRepeat';
 import { PushReminders } from './PushReminders';
 
@@ -51,7 +51,7 @@ export function MemberHome() {
   const [tab, setTab] = useState<Tab>('Overview');
   // A pen they opened in their account (?pen=) waits in "My pens", ready for its safety check.
   const [linked, setLinked] = useState(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('pen')));
-  // "Ask my clinician" on a likely pen: open it in My pens, ready for its safety check.
+  // "Request this pen" on a likely pen: open it in My pens, ready for its safety check.
   const ask = (slug: string) => {
     setTab('Overview');
     setLinked(slug);
@@ -69,12 +69,17 @@ export function MemberHome() {
   // A finished screening on this device from someone already onboarded: send it before anything else.
   if (screening.complete) return <FinishScreening again />;
 
+  // Plan and Orders mean nothing until a doctor has approved a pen: until then, just what matters now.
+  const approvedOnce = Object.values(workspace.store.approvedTreatments).some((a) => a.memberId === member.id);
+  const tabs = TABS.filter((t) => approvedOnce || (t !== 'Plan' && t !== 'Orders'));
+
   return (
     <div className="stack member">
       <FirstPrick />
+      <UnsentRequest />
       <NextStep onGo={setTab} onAsk={ask} />
       <div className="member-tabs" role="tablist" aria-label="Your account">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button key={t} type="button" role="tab" id={`tab-${t}`} aria-selected={tab === t} aria-controls={`panel-${t}`} className={tab === t ? 'is-current' : ''} onClick={() => setTab(t)}>
             {t}
           </button>
@@ -185,9 +190,9 @@ function ScreeningIntro({ resuming }: { resuming: boolean }) {
 }
 
 const REQUEST_LABEL: Record<RequestStatus, string> = {
-  OPEN: 'Waiting for your clinician',
-  IN_REVIEW: 'Your clinician is reviewing',
-  NEEDS_INFORMATION: 'Your clinician needs more information',
+  OPEN: 'Request received. A doctor reviews it within 48 hours',
+  IN_REVIEW: 'A doctor is reviewing it now',
+  NEEDS_INFORMATION: 'Your doctor has a question: see Messages',
   APPROVED: 'Approved',
   DECLINED: 'Not right for you right now',
   ALTERNATIVE_RECOMMENDED: 'Your clinician suggests another pen',
@@ -230,6 +235,50 @@ function FirstPrick() {
         I&apos;ve got my pen
       </button>
     </Card>
+  );
+}
+
+/** A pen request that didn't send with the screening: one tap to send it now. */
+function UnsentRequest() {
+  const { workspace, run, busy } = useWorkspace();
+  const [pending, setPending] = useState<ReturnType<typeof pendingRequest>>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPending(pendingRequest());
+  }, []);
+  const treatment = pending && Object.values(workspace.store.treatments).find((t) => t.slug === pending.slug);
+  if (!pending || !treatment) return null;
+  const asked = Object.values(workspace.store.treatmentRequests).some((r) => r.treatmentId === treatment.id && PENDING_REQUEST_STATUSES.includes(r.status));
+  if (asked) {
+    clearPendingRequest();
+    return null;
+  }
+  return (
+    <Notice tone="error">
+      Your request for {treatment.name} didn&apos;t send.{' '}
+      <button
+        type="button"
+        className="small"
+        disabled={busy}
+        onClick={async () => {
+          const ok = await run(
+            {
+              type: 'request',
+              treatmentId: treatment.id,
+              reason: 'Recommended from my screening',
+              penAnswers: Object.entries(pending.penAnswers).map(([questionId, answer]) => ({ questionId, answer })),
+            },
+            `Your request for ${treatment.name} is in. A doctor will review it within 48 hours.`,
+          );
+          if (ok) {
+            clearPendingRequest();
+            setPending(null);
+          }
+        }}
+      >
+        Send it now
+      </button>
+    </Notice>
   );
 }
 
@@ -297,14 +346,17 @@ function NextStep({ onGo, onAsk }: { onGo: (tab: Tab) => void; onAsk: (slug: str
     body = nextDose ? `Next dose: ${nextDose === now ? 'today' : nextDose}.` : 'Your plan and reminders are in the Plan tab.';
     action = { label: 'See your plan', tab: 'Plan' };
   } else if (pending.length) {
-    title = 'Your clinician is on it.';
-    body = `${pending.length === 1 ? treatmentName(store, pending[0].treatmentId) + ' is' : `${pending.length} pens are`} with your clinician. We'll let you know here as soon as they decide.`;
+    const names = pending.map((r) => treatmentName(store, r.treatmentId)).join(' and ');
+    const first = pending.map((r) => r.createdAt).sort()[0];
+    const by = first ? new Date(new Date(first).getTime() + 48 * 3600 * 1000) : null;
+    title = `Got it${member?.firstName ? `, ${member.firstName}` : ''}. Your request is in.`;
+    body = `A PRICK doctor is reviewing your screening and your request for ${names}. You'll hear back within 48 hours${by ? `, by ${by.toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' })}` : ''}, right here. If they need anything from you, they'll message you here first.`;
   } else if (requests.length) {
     title = 'Your clinician has replied.';
     body = 'See their decision on each pen below.';
   } else {
-    title = 'Screening done. Here’s what your answers point to.';
-    body = 'Tap “Ask my clinician” on any of these. They read your screening and decide what, if anything, is right for you.';
+    title = 'Screening done. Pick your pen.';
+    body = 'These are the pens your answers point to. Tap “Request this pen” and a doctor reviews it within 48 hours.';
   }
   // Nothing with the clinician yet: their likely pens, in full, right here. No second quiz.
   const matches = !approval && !requests.length ? matchFromScreening({ goals: chosenGoals, destination: destination?.slug, men: side === 'men' }) : [];
@@ -399,6 +451,8 @@ function MyPens({ linked }: { linked: string | null }) {
         })}
       </ul>
       {room && addable.length > 0 && (
+        <details className="my-pens__more" open={!requests.length || Boolean(linked)}>
+        <summary className="link-arrow">{requests.length ? 'Request another pen' : 'Request a pen'}</summary>
         <form
           className="row my-pens__add"
           onSubmit={async (e) => {
@@ -407,7 +461,7 @@ function MyPens({ linked }: { linked: string | null }) {
             const gap = questions.map((q) => invalidAnswer(q, answer(q.id))).find(Boolean);
             if (gap) return setProblem(gap);
             const penAnswers = questions.map((q) => ({ questionId: q.id, answer: answer(q.id) }));
-            if (await run({ type: 'request', treatmentId: toAdd, reason: 'Added from my account', penAnswers }, 'Sent to your clinician')) choose('');
+            if (await run({ type: 'request', treatmentId: toAdd, reason: 'Added from my account', penAnswers }, `Your request is in. A doctor will review it within 48 hours.`)) choose('');
           }}
         >
           <label style={{ flex: 1 }}>
@@ -440,13 +494,14 @@ function MyPens({ linked }: { linked: string | null }) {
             </div>
           )}
           <button type="submit" disabled={busy || !toAdd}>
-            Ask my clinician
+            Request this pen
           </button>
         </form>
+        </details>
       )}
       {!room && <p className="small muted">You can have up to {MAX_SHORTLIST} pens with your clinician at a time.</p>}
       <p className="small">
-        <a href="/shop">See all the pens</a> or <a href="/find-your-prick">take the quiz</a>.
+        <a href="/shop">See all the pens</a>.
       </p>
     </section>
   );

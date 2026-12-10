@@ -32,6 +32,9 @@ import { demoRepository } from '@/services/repository';
 import { FitMoment } from '../member/FitMoment';
 import { PenMatches } from '../brand/PenMatches';
 import { matchFromScreening } from '@/brand/match';
+import RANGE from '@/brand/range.json';
+import { groupsFor, invalidAnswer } from '@/domain/penQuestions';
+import { PenField } from '../member/PenSafety';
 import { HHHeader } from '../brand/HappyHormonesChrome';
 import { SiteNav } from '../site/SiteNav';
 import { Notice } from '../ui';
@@ -141,12 +144,15 @@ const HH_GOAL = {
  * "arriving" moment, the good-fit result, then an account to send it.
  */
 export function Questionnaire({
+  initialPen,
   initialGoal,
   initialRoute,
   initialStop,
   back,
   pathway,
 }: {
+  /** Came from a pen's "Get this pen": that pen is their request. */
+  initialPen?: string;
   initialGoal?: string;
   initialRoute?: string;
   /** Open at this part (a section id), e.g. "Change" from the review before sending. */
@@ -210,6 +216,18 @@ export function Questionnaire({
       answers: Array.isArray(s.answers.goals) && s.answers.goals.length ? s.answers : { ...s.answers, goals: goalForSide(g, side).intakeGoals },
     }));
   }, [storedDestination, knownSlug, side, update]);
+  // From a pen page: that pen is the request, and its category is where they're heading.
+  useEffect(() => {
+    const p = RANGE.products.find((x) => x.id === initialPen);
+    if (!p) return;
+    update((s) => {
+      const goal = GOALS.find((g) => g.category === p.category);
+      return {
+        pens: [p.id],
+        ...(s.destination || !goal ? {} : { destination: goal.slug, destinationFrom: 'known' as const, answers: { ...s.answers, goals: goalForSide(goal, side).intakeGoals } }),
+      };
+    });
+  }, [initialPen, side, update]);
   const helpOptions = HELP_OPTIONS[side === 'men' ? 'men' : 'women'];
   const firstName = typeof state.answers.firstName === 'string' ? state.answers.firstName : '';
   const hh = hhNow;
@@ -310,14 +328,21 @@ export function Questionnaire({
   };
   // Back to the send screen, only once everything is answered.
   const backToSend = () => {
-    if (!sendToGap()) router.push('/app');
+    if (sendToGap()) return;
+    const gap = penGap();
+    if (gap) {
+      setProblem(gap);
+      return;
+    }
+    if (choosesPen && chosenPen && !state.pens?.length) update({ pens: [chosenPen] });
+    router.push('/app');
   };
 
   // "Change" from the review opens the right part, once.
   const opened = useRef(false);
   useEffect(() => {
     if (opened.current || !initialStop) return;
-    const at = screens.findIndex((sc) => sc.kind === 'section' && sc.section.id === initialStop);
+    const at = initialStop === 'pen' ? screens.findIndex((sc) => sc.kind === 'fit') : screens.findIndex((sc) => sc.kind === 'section' && sc.section.id === initialStop);
     if (at < 0) return;
     opened.current = true;
     update({ step: at });
@@ -352,7 +377,33 @@ export function Questionnaire({
     autoAdvance(slug);
   };
 
+  // The pen they're requesting: their choice, or the top recommendation. Asked about once, here, with its safety questions.
+  const choosesPen = !hh && !isRepeatRoute(state.answers);
+  const goalsAnswered = Array.isArray(state.answers.goals) ? state.answers.goals.filter((g): g is string => typeof g === 'string') : [];
+  const recommended = matchFromScreening({ goals: goalsAnswered, destination, men: side === 'men' });
+  const chosenPen = state.pens?.[0] ?? recommended[0];
+  const penOptions = chosenPen && !recommended.includes(chosenPen) ? [chosenPen, ...recommended].slice(0, 3) : recommended;
+  const chosenFacts = RANGE.products.find((p) => p.id === chosenPen);
+  const penQuestions = chosenFacts ? groupsFor([{ slug: chosenFacts.id, category: chosenFacts.category }]).flatMap((g) => g.questions).filter((q) => q.required) : [];
+  const choosePen = (slug: string) => update({ pens: [slug] });
+  const answerPen = (id: string, v: string) => update((s) => ({ penAnswers: { ...s.penAnswers, [id]: v } }));
+  const penGap = () => {
+    if (!choosesPen) return null;
+    if (!chosenPen) return 'Choose the pen you’d like to request.';
+    for (const q of penQuestions) {
+      const p = invalidAnswer(q, state.penAnswers[q.id] ?? '');
+      if (p) return p;
+    }
+    return null;
+  };
+
   const createAccount = async () => {
+    const gap = penGap();
+    if (gap) {
+      setProblem(gap);
+      return;
+    }
+    if (choosesPen && chosenPen && !state.pens?.length) update({ pens: [chosenPen] });
     setBusy(true);
     try {
       if (publicDataMode() === 'demo') {
@@ -466,21 +517,36 @@ export function Questionnaire({
                   tooYoung={underAge(state.answers.dateOfBirth)}
                   repeat={isRepeatRoute(state.answers)}
                 />
-                {!hh && !isRepeatRoute(state.answers) && !underAge(state.answers.dateOfBirth) && (
-                  <LikelyPens
-                    slugs={matchFromScreening({
-                      goals: Array.isArray(state.answers.goals) ? state.answers.goals.filter((g): g is string => typeof g === 'string') : [],
-                      destination,
-                      men: side === 'men',
-                    })}
-                    men={side === 'men'}
-                  />
+                {choosesPen && !underAge(state.answers.dateOfBirth) && penOptions.length > 0 && (
+                  <section className="pen-choice" aria-labelledby="pen-choice-title">
+                    <div>
+                      <p className="eyebrow">Your pen</p>
+                      <h2 id="pen-choice-title" className="display pen-choice__title">
+                        {chosenFacts ? (state.pens?.length ? `Your pen: ${chosenFacts.name}.` : `We recommend ${chosenFacts.name}.`) : 'Your recommended pen.'}
+                      </h2>
+                      <p className="likely-pens__lead">
+                        Chosen from your answers. It&apos;s what we&apos;ll ask your doctor to approve. They may suggest a different one if it suits you better.
+                      </p>
+                    </div>
+                    <PenMatches slugs={penOptions} men={side === 'men'} chosen={chosenPen} onChoose={choosePen} />
+                    {penQuestions.length > 0 && chosenFacts && (
+                      <div className="pen-choice__check">
+                        <h3>{penQuestions.length === 1 ? 'One last question' : `${penQuestions.length} last questions`} for {chosenFacts.name}</h3>
+                        <p className="small muted" style={{ margin: 0 }}>Only this pen needs these. Then you&apos;re done.</p>
+                        <div className="intake__pen-qs">
+                          {penQuestions.map((q) => (
+                            <PenField key={q.id} q={q} value={state.penAnswers[q.id] ?? ''} onChange={(v) => answerPen(q.id, v)} />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </section>
                 )}
                 {signedIn ? (
                   // Already signed in: no account question, straight on to the last stop.
                   <div className="intake__account">
                     <h2 className="display">One last stop.</h2>
-                    <p>Check your details and send it. Then it’s with your clinician.</p>
+                    <p>Check your details and send your request. Then it’s with a doctor.</p>
                     <div className="row">
                       <button type="button" onClick={backToSend} disabled={underAge(state.answers.dateOfBirth)}>
                         Continue
@@ -489,10 +555,10 @@ export function Questionnaire({
                   </div>
                 ) : (
                 <div className="intake__account">
-                  <h2 className="display">Save your journey.</h2>
+                  <h2 className="display">Send your request.</h2>
                   <p>
-                    Make an account so your answers reach your clinician and nothing gets lost. Then one last quick stop: your surname,
-                    ID number and consent.
+                    Make your account. Then one last step: your surname, ID, delivery address and consent. Your screening and your
+                    request for {chosenFacts?.name ?? 'your pen'} go to a doctor together.
                   </p>
                   <div className="row">
                     <button type="button" onClick={createAccount} disabled={busy || underAge(state.answers.dateOfBirth)}>
@@ -567,23 +633,6 @@ export function Questionnaire({
         </div>
       </main>
     </>
-  );
-}
-
-/** What their answers point to, before they're asked to make an account. */
-function LikelyPens({ slugs, men }: { slugs: string[]; men: boolean }) {
-  if (!slugs.length) return null;
-  return (
-    <section className="likely-pens" aria-labelledby="likely-pens-title">
-      <p className="eyebrow">From your answers</p>
-      <h2 id="likely-pens-title" className="display likely-pens__title">
-        {slugs.length === 1 ? 'The pen your doctor is likely to talk to you about.' : 'The pens your doctor is likely to talk to you about.'}
-      </h2>
-      <p className="likely-pens__lead">
-        A starting point, not a prescription. Your doctor reads everything you&apos;ve told us and decides what, if anything, is right for you.
-      </p>
-      <PenMatches slugs={slugs} men={men} />
-    </section>
   );
 }
 
