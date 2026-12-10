@@ -3,7 +3,7 @@ import { RoyalPrickPage } from '@/components/RoyalPrickPage';
 
 export const metadata: Metadata = {
   title: 'The Royal Prick Experience',
-  description: 'Nurse at your door, bloods tested, doctor consultation and follow-ups handled. We do the heavy lifting.',
+  description: 'The hands-on way to start: a nurse at your door for your first dose, your doctor one-on-one, and optional bloods before and after so you can see what changed.',
   alternates: { canonical: '/royal-prick' },
 };
 
