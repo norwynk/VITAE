@@ -350,7 +350,7 @@ function NextStep({ onGo, onAsk }: { onGo: (tab: Tab) => void; onAsk: (slug: str
     const first = pending.map((r) => r.createdAt).sort()[0];
     const by = first ? new Date(new Date(first).getTime() + 48 * 3600 * 1000) : null;
     title = `Got it${member?.firstName ? `, ${member.firstName}` : ''}. Your request is in.`;
-    body = `A PRICK doctor is reviewing your screening and your request for ${names}. You'll hear back within 48 hours${by ? `, by ${by.toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' })}` : ''}, right here. If they need anything from you, they'll message you here first.`;
+    body = `A PRICK doctor is reviewing your screening and your request for ${names}. You'll hear back within 48 hours${by ? `, by ${by.toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' })}` : ''}: we'll email you the moment they decide, and it'll be right here too. If they need anything from you, they'll ask here first.`;
   } else if (requests.length) {
     title = 'Your clinician has replied.';
     body = 'See their decision on each pen below.';

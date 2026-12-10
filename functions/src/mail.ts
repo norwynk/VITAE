@@ -1,6 +1,7 @@
 /**
- * Staff emails. They say that something happened and link to the secure
- * workspace; screening answers never go in an email.
+ * Staff emails, and the member's email when their doctor decides. They say
+ * that something happened and link to the secure workspace; screening
+ * answers never go in an email.
  *
  * The sending account is the MAIL_LOGIN secret: "address app-password"
  * (a Gmail address and its Google app password). "none" switches emails off.
@@ -89,6 +90,52 @@ export async function sendTestEmail(requestedBy: string): Promise<{ from: string
 
 /** So the admin can write to someone personally. Contact details only. */
 const contactLines = (member: MemberRecord | undefined) => [`Email: ${member?.email || 'not given'}`, `Mobile: ${member?.phone ?? 'not given'}`];
+
+type Decision = 'APPROVED' | 'DECLINED' | 'NEEDS_INFORMATION' | 'ALTERNATIVE_RECOMMENDED';
+
+/**
+ * What the member reads when their doctor decides. Says what happened and what
+ * to do next; never names the pen or any health detail (email isn't private).
+ */
+export function decisionEmail(decision: Decision, firstName: string): { subject: string; text: string } {
+  const hi = firstName ? `Hi ${firstName},` : 'Hi,';
+  const sign = ['', 'The PRICK care team', '', 'For your privacy, the details are only in your account, never in email.'];
+  switch (decision) {
+    case 'APPROVED':
+      return {
+        subject: "You're approved. Your PRICK doctor said yes.",
+        text: [hi, '', 'Good news: your doctor has approved your request.', '', 'Your care team will be in touch to arrange your pen. It arrives cold, with everything you need. Your plan and your doctor’s notes are in your account:', `${SITE}/app`, ...sign].join('\n'),
+      };
+    case 'NEEDS_INFORMATION':
+      return {
+        subject: 'Your PRICK doctor has a question',
+        text: [hi, '', 'Before they decide, your doctor needs a little more from you. It usually takes a minute to answer.', '', 'Read their question and reply in your account:', `${SITE}/app`, ...sign].join('\n'),
+      };
+    case 'ALTERNATIVE_RECOMMENDED':
+      return {
+        subject: 'Your PRICK doctor suggests a better fit',
+        text: [hi, '', 'Your doctor has reviewed your request and suggests a different option that suits you better.', '', 'See what they suggest, and request it in one tap, in your account:', `${SITE}/app`, ...sign].join('\n'),
+      };
+    case 'DECLINED':
+      return {
+        subject: 'An update on your PRICK request',
+        text: [hi, '', 'Your doctor has reviewed your request and decided it isn’t right for you at the moment.', '', 'Their note, and what you can do next, are in your account. If you have questions, message your doctor there:', `${SITE}/app`, ...sign].join('\n'),
+      };
+  }
+}
+
+/** The member hears the moment their doctor decides. Never throws. */
+export async function notifyMemberDecision(db: Firestore, command: Command) {
+  if (command.type !== 'review') return;
+  try {
+    const member = (await db.doc(`members/${command.memberId}`).get()).data() as MemberRecord | undefined;
+    if (!member?.email) return;
+    const { subject, text } = decisionEmail(command.decision, member.firstName);
+    await send([member.email], subject, text);
+  } catch (e) {
+    logger.warn('Decision email failed', e);
+  }
+}
 
 /** After a command succeeds: tell the people who need to act. Never throws. */
 /** Someone asked us to phone them about the Royal Prick: tell the admins at once, while they're keen. Contact details only. */
