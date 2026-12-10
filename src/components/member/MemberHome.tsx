@@ -27,6 +27,9 @@ import { salesOpen } from '@/config';
 import { MAX_SHORTLIST } from '@/hooks/useShortlist';
 import { paymentAdapterFor } from '@/services/payment';
 import { PenStage } from '../brand/Pen';
+import { PenMatches } from '../brand/PenMatches';
+import { matchFromScreening } from '@/brand/match';
+import { useSide } from '@/hooks/useSide';
 import { worldStyle } from '../brand/worldStyle';
 import { Badge, Card, Empty, Notice, fmtDateTime, formValues, humanise } from '../ui';
 import { useWorkspace } from '../workspace-context';
@@ -47,7 +50,13 @@ export function MemberHome() {
   const screening = useScreening();
   const [tab, setTab] = useState<Tab>('Overview');
   // A pen they opened in their account (?pen=) waits in "My pens", ready for its safety check.
-  const linked = useState(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('pen')))[0];
+  const [linked, setLinked] = useState(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('pen')));
+  // "Ask my clinician" on a likely pen: open it in My pens, ready for its safety check.
+  const ask = (slug: string) => {
+    setTab('Overview');
+    setLinked(slug);
+    window.setTimeout(() => document.getElementById('my-pens')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  };
 
   const member = workspace.store.members[workspace.actor.uid];
   if (!member) return <Notice tone="error">Your member record could not be found.</Notice>;
@@ -63,7 +72,7 @@ export function MemberHome() {
   return (
     <div className="stack member">
       <FirstPrick />
-      <NextStep onGo={setTab} />
+      <NextStep onGo={setTab} onAsk={ask} />
       <div className="member-tabs" role="tablist" aria-label="Your account">
         {TABS.map((t) => (
           <button key={t} type="button" role="tab" id={`tab-${t}`} aria-selected={tab === t} aria-controls={`panel-${t}`} className={tab === t ? 'is-current' : ''} onClick={() => setTab(t)}>
@@ -73,7 +82,7 @@ export function MemberHome() {
       </div>
       <div role="tabpanel" id="panel-Overview" aria-labelledby="tab-Overview" hidden={tab !== 'Overview'} className="stack">
         <RenewalDue onGo={() => setTab('Orders')} />
-        <MyPens linked={linked} />
+        <MyPens key={linked ?? ''} linked={linked} />
         <Notifications />
       </div>
       <div role="tabpanel" id="panel-Plan" aria-labelledby="tab-Plan" hidden={tab !== 'Plan'} className="stack">
@@ -224,7 +233,8 @@ function FirstPrick() {
   );
 }
 
-function NextStep({ onGo }: { onGo: (tab: Tab) => void }) {
+function NextStep({ onGo, onAsk }: { onGo: (tab: Tab) => void; onAsk: (slug: string) => void }) {
+  const { side } = useSide();
   const { workspace } = useWorkspace();
   const { store, actor } = workspace;
   const member = store.members[actor.uid];
@@ -293,12 +303,14 @@ function NextStep({ onGo }: { onGo: (tab: Tab) => void }) {
     title = 'Your clinician has replied.';
     body = 'See their decision on each pen below.';
   } else {
-    title = 'Screening done. Now pick your prick.';
-    body = 'Choose up to three pens for your clinician to review, or take the quiz.';
-    action = { label: 'Find your prick', href: '/find-your-prick' };
+    title = 'Screening done. Here’s what your answers point to.';
+    body = 'Tap “Ask my clinician” on any of these. They read your screening and decide what, if anything, is right for you.';
   }
+  // Nothing with the clinician yet: their likely pens, in full, right here. No second quiz.
+  const matches = !approval && !requests.length ? matchFromScreening({ goals: chosenGoals, destination: destination?.slug, men: side === 'men' }) : [];
 
   return (
+    <>
     <section className="next-step" style={brand ? worldStyle(brand.colours) : undefined}>
       <div className="next-step__copy">
         <p className="eyebrow">
@@ -336,6 +348,8 @@ function NextStep({ onGo }: { onGo: (tab: Tab) => void }) {
         </div>
       )}
     </section>
+    {matches.length > 0 && <PenMatches slugs={matches} men={side === 'men'} onAsk={onAsk} />}
+    </>
   );
 }
 
@@ -362,7 +376,7 @@ function MyPens({ linked }: { linked: string | null }) {
     setProblem('');
   };
   return (
-    <section className="card my-pens">
+    <section className="card my-pens" id="my-pens">
       <h2>My pens</h2>
       {!requests.length && <Empty>No pens with your clinician yet.</Empty>}
       <ul className="plain my-pens__list">

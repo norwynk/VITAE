@@ -11,8 +11,10 @@ import { salesOpen } from '@/config';
 import { penSafety } from '@/domain/penSafety';
 import { useCatalogue } from '@/hooks/useCatalogue';
 import { useSide } from '@/hooks/useSide';
+import { useSignedIn } from '@/hooks/useSignedIn';
+import { rememberedGoals } from '@/hooks/useScreening';
+import RANGE from '@/brand/range.json';
 import { BySide } from './brand/BySide';
-import { NeedsVerification } from './brand/NeedsVerification';
 import { PenStage } from './brand/Pen';
 import { PenCard } from './brand/PenCard';
 import { ShortlistButton } from './brand/ShortlistButton';
@@ -39,6 +41,14 @@ export function ProductPage({ slug, initialPens }: { slug: string; initialPens?:
   const { side } = useSide();
   const pen = pens?.find((p) => p.treatment.slug === slug);
   const [stuck, setStuck] = useState(false);
+  // Already screened (or signed in): they've told us everything. No screening pitch, just the pen.
+  const signedIn = useSignedIn();
+  const [screenedHere, setScreenedHere] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setScreenedHere(rememberedGoals() !== null);
+  }, []);
+  const screened = signedIn || screenedHere;
 
   useEffect(() => {
     const onScroll = () => setStuck(window.scrollY > window.innerHeight * 0.7);
@@ -66,6 +76,7 @@ export function ProductPage({ slug, initialPens }: { slug: string; initialPens?:
   const truth = t.productTruth ?? {};
   const safety = penSafety(t.slug);
   const certs = PEN_CERTIFICATES[t.slug];
+  const contains = safety?.contains ?? truth.activeIngredient ?? RANGE.products.find((p) => p.id === t.slug)?.active_ingredient;
   const related = forSide(pens, side, (p) => p.treatment.slug).filter((p) => p.treatment.id !== t.id && p.treatment.category === t.category);
 
   return (
@@ -82,6 +93,11 @@ export function ProductPage({ slug, initialPens }: { slug: string; initialPens?:
             <h1 className="display product-hero__name">{t.name}</h1>
             <p className="serif-i product-hero__statement"><BySide women={brand.hook} men={MEN_ANGLES[t.slug]?.hook} /></p>
             <p style={{ margin: 0, maxWidth: '46ch' }}><BySide women={brand.outcome} men={MEN_ANGLES[t.slug]?.outcome} /></p>
+            {contains && (
+              <p className="product-hero__contains">
+                <strong>What&apos;s in it:</strong> {contains}
+              </p>
+            )}
             {salesOpen() && t.priceCents > 0 && (
               <p className="price" style={{ margin: 0 }}>
                 {formatRand(t.priceCents)} <span className="small muted">demo price{t.billing === 'MONTHLY' ? ' per month' : ''}</span>
@@ -116,7 +132,7 @@ export function ProductPage({ slug, initialPens }: { slug: string; initialPens?:
               <li>{SOURCE.tested}</li>
               <li>{SOURCE.cold}</li>
             </ul>
-            {needsApproval && (
+            {needsApproval && !screened && (
               <p className="gate-note">
                 Every pen starts with a private health screening and a clinician&apos;s review. You can only get it if
                 your clinician approves it for you.
@@ -163,33 +179,17 @@ export function ProductPage({ slug, initialPens }: { slug: string; initialPens?:
               {t.clinicalDescription && <p className="truth-about">{t.clinicalDescription}</p>}
               <dl className="truth-list">
                 {truth.brandName && <Truth label="Brand name">{truth.brandName}</Truth>}
-                <Truth label="Active ingredient">
-                  {truth.activeIngredient ? (
-                    truth.activeIngredient
-                  ) : (
-                    <NeedsVerification
-                      what="activeIngredient"
-                      note={
-                        truth.supplierName
-                          ? `The supplier calls this "${truth.supplierName}" but has not disclosed the individual actives or ratios.`
-                          : undefined
-                      }
-                    />
-                  )}
-                </Truth>
-                <Truth label="Strength supplied">
-                  {truth.supplierStrength ? (
-                    <>
-                      {truth.supplierStrength} <span className="muted">(as listed by the supplier)</span>
-                      <br />
-                      <span className="small muted">A higher number on a pen does not mean it works better.</span>
-                    </>
-                  ) : (
-                    <NeedsVerification what="supplierStrength" />
-                  )}
-                </Truth>
-                <Truth label="Type of molecule">{truth.productClass || <NeedsVerification what="productClass" />}</Truth>
-                <Truth label="What it does in the body">{truth.mechanism || <NeedsVerification what="mechanism" />}</Truth>
+                {/* Only what we know. A missing fact is left out, never shown as "needs verification". */}
+                {(truth.activeIngredient || contains) && <Truth label="Active ingredient">{truth.activeIngredient || contains}</Truth>}
+                {truth.supplierStrength && (
+                  <Truth label="Strength supplied">
+                    {truth.supplierStrength} <span className="muted">(as listed by the supplier)</span>
+                    <br />
+                    <span className="small muted">A higher number on a pen does not mean it works better.</span>
+                  </Truth>
+                )}
+                {truth.productClass && <Truth label="Type of molecule">{truth.productClass}</Truth>}
+                {truth.mechanism && <Truth label="What it does in the body">{truth.mechanism}</Truth>}
               </dl>
             </div>
           </section>
@@ -270,6 +270,7 @@ export function ProductPage({ slug, initialPens }: { slug: string; initialPens?:
             </div>
           </section>
 
+          {!screened && (
           <section className="info-block" data-reveal>
             <div>
               <span className="layer-label">Screening</span>
@@ -283,6 +284,7 @@ export function ProductPage({ slug, initialPens }: { slug: string; initialPens?:
               <Link href={startHref} className="link-arrow">Ask my clinician</Link>
             </div>
           </section>
+          )}
 
           <section className="info-block" data-reveal>
             <div>
@@ -298,14 +300,22 @@ export function ProductPage({ slug, initialPens }: { slug: string; initialPens?:
           <section className="info-block" data-reveal>
             <div>
               <span className="layer-label">How it works</span>
-              <h2 className="display">Let&apos;s get to know each other first.</h2>
+              <h2 className="display">{screened ? 'From here, it’s quick.' : 'Let’s get to know each other first.'}</h2>
             </div>
-            <ol className="checklist" style={{ margin: 0 }}>
-              <li>Complete your private health screening.</li>
-              <li>Ask for a clinical review of {t.name}.</li>
-              <li>A clinician decides whether it&apos;s right for you. They may ask for more information, suggest a different pen, or decline.</li>
-              <li>If approved, your plan, reminders and check-ins appear in your account, and you can order.</li>
-            </ol>
+            {screened ? (
+              <ol className="checklist" style={{ margin: 0 }}>
+                <li>Tap “Ask my clinician” and answer a short safety check for {t.name}.</li>
+                <li>Your clinician reads it with the screening you&apos;ve already sent, and decides.</li>
+                <li>If they approve it, your care team arranges your first pen. It arrives cold, with everything you need.</li>
+              </ol>
+            ) : (
+              <ol className="checklist" style={{ margin: 0 }}>
+                <li>Complete your private health screening.</li>
+                <li>Ask for a clinical review of {t.name}.</li>
+                <li>A clinician decides whether it&apos;s right for you. They may ask for more information, suggest a different pen, or decline.</li>
+                <li>If approved, your plan, reminders and check-ins appear in your account, and you can order.</li>
+              </ol>
+            )}
           </section>
 
           <section className="info-block" data-reveal>
@@ -318,10 +328,12 @@ export function ProductPage({ slug, initialPens }: { slug: string; initialPens?:
                 <summary>Where does it come from?</summary>
                 <div>{SOURCE_LINE} Nothing ships until a clinician has approved it for you.</div>
               </details>
+              {!screened && (
               <details>
                 <summary>Can I order it straight away?</summary>
                 <div>No. You complete a health screening first, then a clinician reviews it. Ordering opens only if you&apos;re approved.</div>
               </details>
+              )}
               <details>
                 <summary>Who sees my health information?</summary>
                 <div>Your assigned clinician. Delivery and support staff see what they need to get an order to you, not your health details.</div>

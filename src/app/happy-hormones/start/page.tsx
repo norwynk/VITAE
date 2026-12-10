@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Questionnaire } from '@/components/screening/Questionnaire';
 import '../happy-hormones.css';
 
-export const metadata: Metadata = { title: 'Happy Hormones: let’s get to know each other', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'Happy Hormones: your health screening', robots: { index: false, follow: false } };
 
 type Params = { stop?: string | string[]; back?: string | string[] };
 const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v : undefined);

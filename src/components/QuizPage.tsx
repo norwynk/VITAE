@@ -2,7 +2,12 @@
 import Link from 'next/link';
 import { BySide } from './brand/BySide';
 import { ConsultCard } from './brand/ConsultCard';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import RANGE from '@/brand/range.json';
+import { categoryFromScreening } from '@/brand/match';
+import { rememberedGoals } from '@/hooks/useScreening';
+import { penSafety } from '@/domain/penSafety';
+import { PenMatches } from './brand/PenMatches';
 import type { Treatment } from '@/domain/model';
 import { CATEGORIES, PEN_BRANDS, feelingLine } from '@/brand/pens';
 import { CLINICIAN_MAY_SUGGEST, MAX_GOALS, QUIZ_PENS, type QuizAnswers, feelingChoices, goalsToAsk, pensIn, results, tiebreakPair, withOnlyPens } from '@/brand/quiz';
@@ -41,6 +46,18 @@ export function QuizPage({ initialGoal, initialPens }: { initialGoal?: string; i
   const [step, setStep] = useState<Step>(initialGoal ? { kind: 'hook', index: 0 } : { kind: 'intro' });
   const [answers, setAnswers] = useState<QuizAnswers>(initialGoal ? { ...EMPTY_ANSWERS, goals: [initialGoal] } : EMPTY_ANSWERS);
   const [hover, setHover] = useState<string | null>(null);
+  // They already told us what they're after in the screening: never ask "What are you after?" again.
+  const [fromScreening, setFromScreening] = useState(false);
+  useEffect(() => {
+    if (initialGoal) return;
+    const saved = rememberedGoals();
+    const category = saved && categoryFromScreening(saved);
+    if (!category) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAnswers((a) => (a.goals.length ? a : { ...a, goals: [category] }));
+    setStep((s) => (s.kind === 'intro' ? { kind: 'hook', index: 0 } : s));
+    setFromScreening(true);
+  }, [initialGoal]);
   const bySlug = (slug: string) => pens?.find((p) => p.treatment.slug === slug) ?? null;
   // A goal with only one pen has nothing to choose between, so it skips straight past its question.
   const hookGoals = goalsToAsk(answers.goals, pool);
@@ -152,7 +169,7 @@ export function QuizPage({ initialGoal, initialPens }: { initialGoal?: string; i
             return (
               <section className="quiz-step" key={`hook-${goal}`} aria-labelledby="q-hook">
                 <p className="eyebrow">
-                  {questionLabel(2 + view.index)} · {goal}
+                  {fromScreening && view.index === 0 ? `From your screening · ${goal}` : `${questionLabel(2 + view.index)} · ${goal}`}
                 </p>
                 <h1 id="q-hook" className="display quiz__title">
                   Which sounds
@@ -275,6 +292,10 @@ export function MatchReveal({ pen, others = [], onRestart }: { pen: BrandedPen; 
   const { treatment: t, brand } = pen;
   const suggest = CLINICIAN_MAY_SUGGEST[t.slug];
   const suggestName = suggest ? PEN_BRANDS[suggest]?.penLabel : null;
+  const { side } = useSide();
+  // Everything they need to know, up front: no clicking through to find out what it is.
+  const facts = RANGE.products.find((p) => p.id === t.slug);
+  const safety = penSafety(t.slug);
   return (
     <div style={worldStyle(brand.colours)}>
       <SiteNav cta={false} />
@@ -295,6 +316,34 @@ export function MatchReveal({ pen, others = [], onRestart }: { pen: BrandedPen; 
               <p className="serif-i" style={{ fontSize: 'var(--step-2)', lineHeight: 1.15 }}><BySide women={brand.hook} men={MEN_ANGLES[t.slug]?.hook} /></p>
               <p style={{ maxWidth: '42ch', fontWeight: 600 }}><BySide women={brand.outcome} men={MEN_ANGLES[t.slug]?.outcome} /></p>
               <p className="match__feeling"><BySide women={feelingLine(brand)} men={MEN_ANGLES[t.slug] && feelingLine(MEN_ANGLES[t.slug])} /></p>
+              {facts && (
+                <dl className="pen-match__facts match__facts">
+                  <div>
+                    <dt>What&apos;s in it</dt>
+                    <dd>{safety?.contains ?? facts.active_ingredient}</dd>
+                  </div>
+                  <div>
+                    <dt>Type of molecule</dt>
+                    <dd>{facts.product_class}</dd>
+                  </div>
+                  {safety?.course && (
+                    <div>
+                      <dt>A course</dt>
+                      <dd>{safety.course} Your doctor sets your dose.</dd>
+                    </div>
+                  )}
+                  {safety?.notFor && (
+                    <div>
+                      <dt>Not for you if</dt>
+                      <dd>{safety.notFor.join(' ')}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>How you get it</dt>
+                    <dd>A private health screening, then a doctor decides. If they approve it, it arrives cold, with everything you need.</dd>
+                  </div>
+                </dl>
+              )}
               <p style={{ opacity: 0.85, maxWidth: '42ch' }}>
                 This is a match, not a prescription. Next comes a private health screening, then a clinician decides
                 whether it&apos;s right for you.
@@ -309,23 +358,14 @@ export function MatchReveal({ pen, others = [], onRestart }: { pen: BrandedPen; 
                   Ask my clinician
                 </Link>
                 <Link href={`/pens/${t.slug}`} className="btn ghost">
-                  See the pen
+                  The full story
                 </Link>
               </div>
               {t.category === 'Weight & Body' && <ConsultCard variant="inline" />}
               {others.length > 0 && (
                 <div className="match__others">
                   <p className="eyebrow">Also worth asking your clinician about</p>
-                  <ul className="plain">
-                    {others.map((o) => (
-                      <li key={o.treatment.id} className="match__other">
-                        <span className="match__other-dot" style={{ background: o.brand.colours.main }} />
-                        <Link href={`/pens/${o.treatment.slug}`} className="match__other-name">
-                          {o.treatment.name}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
+                  <PenMatches slugs={others.map((o) => o.treatment.slug)} men={side === 'men'} askLinks ranked={false} />
                 </div>
               )}
               <div className="row" style={{ gap: 'var(--space-3)', marginTop: 'var(--space-3)' }}>

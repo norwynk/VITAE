@@ -24,12 +24,14 @@ import {
   visibleQuestions,
 } from '@/domain/intake';
 import { SA_PROVINCES, ageOn, localDate } from '@/domain/model';
-import { useScreening } from '@/hooks/useScreening';
+import { screeningSentBefore, useScreening } from '@/hooks/useScreening';
 import { useSignedIn } from '@/hooks/useSignedIn';
 import { useSide } from '@/hooks/useSide';
 import { MEN_GOALS, goalForSide } from '@/brand/side';
 import { demoRepository } from '@/services/repository';
 import { FitMoment } from '../member/FitMoment';
+import { PenMatches } from '../brand/PenMatches';
+import { matchFromScreening } from '@/brand/match';
 import { HHHeader } from '../brand/HappyHormonesChrome';
 import { SiteNav } from '../site/SiteNav';
 import { Notice } from '../ui';
@@ -106,7 +108,7 @@ function buildRoute(
       .filter((c) => !quick || c.some((q) => onScreen(q).required));
     if (!parts.length) return;
     // The opening question (new, or repeating a script) comes before the route itself.
-    const stop = s.id === 'start' ? -1 : stops.push(s.label) - 1;
+    const stop = s.id === 'start' ? -1 : stops.push(stopLabel(s)) - 1;
     parts.forEach((questions, part) => screens.push({ kind: 'section', stop, section: s, questions, part, parts: parts.length }));
   };
   for (const s of sections) {
@@ -118,6 +120,11 @@ function buildRoute(
   return { stops, screens };
 }
 
+/** The first stop reads as what it is, not "Your why". */
+function stopLabel(s: IntakeSection): string {
+  return s.id === 'why' ? 'What’s going on' : s.label;
+}
+
 /** Happy Hormones' own destination on the route, in its own colours and photo. */
 const HH_GOAL = {
   title: 'Happier hormones',
@@ -126,11 +133,6 @@ const HH_GOAL = {
   image: '/hormones/life-6.webp',
   picture: 'Your bloods, read properly, by a doctor who explains them.',
 };
-
-/** "Why this matters" copy, with their destination dropped in. */
-function because(text: string | undefined, goal: Goal | undefined) {
-  return text?.replace('{goal}', goal?.destination ?? 'your goal');
-}
 
 /**
  * The health questionnaire as a journey, before any account. It starts with
@@ -160,6 +162,13 @@ export function Questionnaire({
   const topRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const signedIn = useSignedIn();
+  // Already sent a screening from here: don't walk them through it all again by accident.
+  const [sentBefore, setSentBefore] = useState(false);
+  const [again, setAgain] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSentBefore(screeningSentBefore());
+  }, []);
 
   // The way in decides the route: "Repeat your script" means a script; a goal card means new.
   // It replaces an answer left on this device by an earlier visit, and starts the route again if it changed.
@@ -368,6 +377,29 @@ export function Questionnaire({
           : null
       : null;
 
+  if (sentBefore && !again && !back && !initialStop && !hhEntry && typeof state.answers.firstName !== 'string') {
+    return (
+      <>
+        <SiteNav cta={false} />
+        <main className="intake" style={accent}>
+          <div className="container narrow stop-head" style={{ paddingTop: 'var(--space-5)' }}>
+            <p className="eyebrow">Already done</p>
+            <h1 className="display intake__title">You&apos;ve already done your screening.</h1>
+            <p className="intake__lead">Your doctor has it. Your likely pens, and anything you&apos;ve asked about, are waiting in your account.</p>
+            <div className="row" style={{ gap: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
+              <Link href="/app" className="btn">
+                See my pens
+              </Link>
+              <button type="button" className="link-arrow" onClick={() => setAgain(true)}>
+                Something’s changed: update my answers
+              </button>
+            </div>
+          </div>
+        </main>
+      </>
+    );
+  }
+
   return (
     <>
       {hh ? <HHHeader cta={false} /> : <SiteNav cta={false} />}
@@ -383,15 +415,19 @@ export function Questionnaire({
             {screen.kind === 'section' && (
               <>
                 {cheer && <p className="intake__cheer">{cheer}</p>}
-                {screen.part === 0 ? (
-                  <StopHead eyebrow={screen.section.label} title={screen.section.title} lead={screen.section.lead} why={because(screen.section.why, goal)} />
+                {screen.section.id === 'why' && screen.part === 0 && goal ? (
+                  // The first screen opens on their picture and its line, then straight into the questions.
+                  <PictureIt goal={goal} />
+                ) : screen.part === 0 ? (
+                  <StopHead
+                    eyebrow={stopLabel(screen.section)}
+                    title={screen.section.id === 'why' ? 'Tell us what’s going on.' : screen.section.title}
+                    lead={screen.section.lead}
+                  />
                 ) : (
                   <p className="eyebrow">
-                    {screen.section.label} · {screen.part + 1} of {screen.parts}
+                    {stopLabel(screen.section)} · {screen.part + 1} of {screen.parts}
                   </p>
-                )}
-                {screen.section.id === 'why' && screen.part === 0 && goal && (
-                  <PictureIt goal={goal} />
                 )}
                 <div className="intake__fields">
                   {screen.questions.map((q) => (
@@ -430,6 +466,16 @@ export function Questionnaire({
                   tooYoung={underAge(state.answers.dateOfBirth)}
                   repeat={isRepeatRoute(state.answers)}
                 />
+                {!hh && !isRepeatRoute(state.answers) && !underAge(state.answers.dateOfBirth) && (
+                  <LikelyPens
+                    slugs={matchFromScreening({
+                      goals: Array.isArray(state.answers.goals) ? state.answers.goals.filter((g): g is string => typeof g === 'string') : [],
+                      destination,
+                      men: side === 'men',
+                    })}
+                    men={side === 'men'}
+                  />
+                )}
                 {signedIn ? (
                   // Already signed in: no account question, straight on to the last stop.
                   <div className="intake__account">
@@ -524,6 +570,23 @@ export function Questionnaire({
   );
 }
 
+/** What their answers point to, before they're asked to make an account. */
+function LikelyPens({ slugs, men }: { slugs: string[]; men: boolean }) {
+  if (!slugs.length) return null;
+  return (
+    <section className="likely-pens" aria-labelledby="likely-pens-title">
+      <p className="eyebrow">From your answers</p>
+      <h2 id="likely-pens-title" className="display likely-pens__title">
+        {slugs.length === 1 ? 'The pen your doctor is likely to talk to you about.' : 'The pens your doctor is likely to talk to you about.'}
+      </h2>
+      <p className="likely-pens__lead">
+        A starting point, not a prescription. Your doctor reads everything you&apos;ve told us and decides what, if anything, is right for you.
+      </p>
+      <PenMatches slugs={slugs} men={men} />
+    </section>
+  );
+}
+
 /** Where they are on the way, with the destination always in view. */
 function Route({ stops, current, progress, goal }: { stops: string[]; current: number; progress: number; goal?: Goal }) {
   return (
@@ -541,17 +604,12 @@ function Route({ stops, current, progress, goal }: { stops: string[]; current: n
   );
 }
 
-function StopHead({ eyebrow, title, lead, why }: { eyebrow: string; title: string; lead?: string; why?: string }) {
+function StopHead({ eyebrow, title, lead }: { eyebrow: string; title: string; lead?: string }) {
   return (
     <div className="stop-head">
       <p className="eyebrow">{eyebrow}</p>
       <h1 className="display intake__title">{title}</h1>
       {lead && <p className="intake__lead">{lead}</p>}
-      {why && (
-        <p className="stop-head__why">
-          <strong>Why this matters:</strong> {why}
-        </p>
-      )}
     </div>
   );
 }
@@ -596,7 +654,9 @@ function PictureIt({ goal }: { goal: Goal }) {
   const image = goal.image || undefined;
   return (
     <figure className="picture-it" style={{ '--goal': goal.colour, backgroundImage: image ? `url(${image})` : undefined } as React.CSSProperties}>
-      <figcaption>{goal.picture}</figcaption>
+      <figcaption>
+        <h1 className="picture-it__line">{goal.picture}</h1>
+      </figcaption>
     </figure>
   );
 }

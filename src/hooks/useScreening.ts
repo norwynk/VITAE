@@ -25,6 +25,8 @@ export interface ScreeningState {
 }
 
 const KEY = 'prick:screening';
+/** What they said they're after, kept after the screening is sent so nobody is asked again. No health answers. */
+const GOALS_KEY = 'prick:goals';
 const EVENT = 'prick:screening';
 const EMPTY: ScreeningState = { answers: {}, penAnswers: {}, letClinicianSuggest: false, step: 0 };
 
@@ -70,6 +72,34 @@ function subscribe(onChange: () => void) {
   };
 }
 
+export interface RememberedGoals {
+  goals: string[];
+  destination?: string;
+}
+
+/** What they're after: from the screening in progress, or the one they last sent on this device. */
+export function rememberedGoals(): RememberedGoals | null {
+  const now = snapshot();
+  const goals = Array.isArray(now.answers.goals) ? now.answers.goals.filter((g): g is string => typeof g === 'string') : [];
+  if (goals.length || now.destination) return { goals, destination: now.destination };
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(GOALS_KEY) ?? 'null');
+    if (saved && Array.isArray(saved.goals)) return { goals: saved.goals.filter((g: unknown): g is string => typeof g === 'string'), destination: typeof saved.destination === 'string' ? saved.destination : undefined };
+  } catch {
+    // Nothing saved.
+  }
+  return null;
+}
+
+/** A screening was sent from this device before. */
+export function screeningSentBefore(): boolean {
+  try {
+    return Boolean(JSON.parse(window.localStorage.getItem(GOALS_KEY) ?? 'null')?.sentAt);
+  } catch {
+    return false;
+  }
+}
+
 export function useScreening() {
   const state = useSyncExternalStore(subscribe, snapshot, () => EMPTY);
   const update = useCallback((patch: Partial<ScreeningState> | ((s: ScreeningState) => Partial<ScreeningState>)) => {
@@ -77,5 +107,15 @@ export function useScreening() {
     write({ ...now, ...(typeof patch === 'function' ? patch(now) : patch) });
   }, []);
   const clear = useCallback(() => write(null), []);
-  return { state, update, clear, complete: Boolean(state.completedAt) };
+  /** Sent: clear the answers, but remember what they're after. */
+  const done = useCallback(() => {
+    const goals = rememberedGoals();
+    try {
+      window.localStorage.setItem(GOALS_KEY, JSON.stringify({ goals: goals?.goals ?? [], destination: goals?.destination, sentAt: new Date().toISOString() }));
+    } catch {
+      // Storage unavailable: nothing to remember.
+    }
+    write(null);
+  }, []);
+  return { state, update, clear, done, complete: Boolean(state.completedAt) };
 }

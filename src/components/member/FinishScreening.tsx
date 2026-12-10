@@ -41,7 +41,7 @@ function diet(a: IntakeAnswers) {
  */
 export function FinishScreening({ again = false }: { again?: boolean }) {
   const { run, busy } = useWorkspace();
-  const { state, clear } = useScreening();
+  const { state, done } = useScreening();
   const [idType, setIdType] = useState<'SA_ID' | 'PASSPORT'>('SA_ID');
   const [problem, setProblem] = useState<{ text: string; stop?: string } | null>(null);
   const a = state.answers;
@@ -118,7 +118,7 @@ export function FinishScreening({ again = false }: { again?: boolean }) {
             setProblem({ text: 'This didn’t send. Your answers are still saved on this device, so nothing is lost. Please try again in a minute.' });
             return;
           }
-          clear();
+          done();
           return;
         }
         const ok = await run(
@@ -151,7 +151,7 @@ export function FinishScreening({ again = false }: { again?: boolean }) {
           setProblem({ text: 'This didn’t send. Your answers are still saved on this device, so nothing is lost. Please try again in a minute.' });
           return;
         }
-        clear();
+        done();
       }}
     >
       <div className="screening__head">

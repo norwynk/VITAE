@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Anton, Caveat, DM_Sans, Fraunces } from 'next/font/google';
 import { SIDE_KEY } from '@/brand/side';
 import { SERVICE_NAME, indexable, publicDataMode, siteUrl } from '@/config';
+import { StartAtTop } from '@/components/site/StartAtTop';
 import './globals.css';
 
 const display = Anton({ weight: '400', subsets: ['latin'], variable: '--font-display-loaded', display: 'swap' });
@@ -68,6 +69,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ORGANIZATION) }} />
       </head>
       <body>
+        <StartAtTop />
         {publicDataMode() === 'demo' && (
           <div className="demo-bar">Preview build. Everything here is fictional demo data.</div>
         )}
