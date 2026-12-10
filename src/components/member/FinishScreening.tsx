@@ -336,6 +336,9 @@ export function FinishScreening({ again = false }: { again?: boolean }) {
           <input type="checkbox" name="consentClinical" required /> I understand a clinician decides whether any treatment is appropriate
           (required)
         </label>
+        <p className="small muted" style={{ margin: 0 }}>
+          We&apos;ll always email you when your doctor decides on your request. The two boxes below are only for reminders and news.
+        </p>
         <label className="check">
           <input type="checkbox" name="consentCommunications" /> Send me service updates and reminders by email (optional)
         </label>

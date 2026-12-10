@@ -78,7 +78,7 @@ export function FitMoment({
           </li>
           <li>
             <strong>Within 48 hours</strong>
-            <span>A doctor reviews it and decides. If they need anything, they message you in your account.</span>
+            <span>A doctor reviews it and decides. We email you the moment they do.</span>
           </li>
           <li>
             <strong>If approved</strong>

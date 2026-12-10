@@ -42,7 +42,7 @@ import { listRecord, parseListEntry } from '../../src/domain/prickList';
 import { SIGNED_URL_TTL_MS, assertDocumentAccess, validateDocumentRegistration } from '../../src/domain/documents';
 import { loadCatalogueScope, loadMemberScope, loadWorkspace } from './store';
 import { runReminderSweep } from './reminders';
-import { MAIL_LOGIN, emailsFor, notifyRoyalSummons, notifyTeam, send, sendTestEmail } from './mail';
+import { MAIL_LOGIN, emailsFor, notifyMemberDecision, notifyRoyalSummons, notifyTeam, send, sendTestEmail } from './mail';
 import { runWaitingSweep } from './waiting';
 
 initializeApp();
@@ -193,6 +193,8 @@ export const executeCommand = onCall({ ...callableOptions, secrets: [MAIL_LOGIN]
     });
     // Emails to the clinician and the team (never health details). Best effort.
     await notifyTeam(db, command, memberId, result.resultId, who.role);
+    // The member hears the moment their doctor decides.
+    await notifyMemberDecision(db, command);
     return { ok: true, ...result };
   } catch (e) {
     throw toHttpsError(e);

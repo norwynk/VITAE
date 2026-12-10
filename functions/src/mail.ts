@@ -1,6 +1,7 @@
 /**
- * Staff emails. They say that something happened and link to the secure
- * workspace; screening answers never go in an email.
+ * Staff emails, and the member's email when their doctor decides. They say
+ * that something happened and link to the secure workspace; screening
+ * answers never go in an email.
  *
  * The sending account is the MAIL_LOGIN secret: "address app-password"
  * (a Gmail address and its Google app password). "none" switches emails off.
@@ -10,6 +11,7 @@ import { logger } from 'firebase-functions';
 import { defineSecret } from 'firebase-functions/params';
 import { createTransport } from 'nodemailer';
 import type { Command } from '../../src/domain/commands';
+import { decisionEmail } from '../../src/domain/decisionEmail';
 import { isRepeatRoute } from '../../src/domain/intake';
 import { isFlagged, penQuestion } from '../../src/domain/penQuestions';
 import type { HealthAssessment, MemberRecord, MessageThread, PenRelease, Role } from '../../src/domain/model';
@@ -89,6 +91,19 @@ export async function sendTestEmail(requestedBy: string): Promise<{ from: string
 
 /** So the admin can write to someone personally. Contact details only. */
 const contactLines = (member: MemberRecord | undefined) => [`Email: ${member?.email || 'not given'}`, `Mobile: ${member?.phone ?? 'not given'}`];
+
+/** The member hears the moment their doctor decides. Never throws. */
+export async function notifyMemberDecision(db: Firestore, command: Command) {
+  if (command.type !== 'review') return;
+  try {
+    const member = (await db.doc(`members/${command.memberId}`).get()).data() as MemberRecord | undefined;
+    if (!member?.email) return;
+    const { subject, text } = decisionEmail(command.decision, member.firstName, SITE);
+    await send([member.email], subject, text);
+  } catch (e) {
+    logger.warn('Decision email failed', e);
+  }
+}
 
 /** After a command succeeds: tell the people who need to act. Never throws. */
 /** Someone asked us to phone them about the Royal Prick: tell the admins at once, while they're keen. Contact details only. */
