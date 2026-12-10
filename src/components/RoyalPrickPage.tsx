@@ -10,66 +10,66 @@ import { ScrollFilm } from './brand/ScrollFilm';
 import { BrandPage } from './site/BrandPage';
 
 /**
- * The Royal Prick Experience, the concierge package: we do the heavy lifting.
- * It is an optional extra. Nobody needs it, or its blood test, to do an assessment and order a pen.
+ * The Royal Prick Experience, the hands-on package: a nurse for the first dose, a doctor one-on-one,
+ * and optional bloods before and after as receipts. Nobody needs it, or a blood test, to start a protocol.
  * Kept out of search results. No booking or payment yet: the form at the end asks us to phone them.
  */
 const delay = (ms: number) => ({ '--delay': `${ms}ms` }) as CSSProperties;
 
 const TO_DO = [
   'Work out which peptide you even need',
-  'Find a doctor who won’t raise an eyebrow',
-  'Get a blood form',
-  'Take a morning off work',
+  'Find a doctor who’ll actually talk to you',
+  'Learn to inject from a stranger online',
+  'Stare at the needle for twenty minutes',
+  'Wonder if you did it right',
+  'Work out what to do with used needles',
+  'Wonder who to call when something feels off',
+  'Guess whether it’s working',
+  'Take a morning off for bloods',
   'Sit in a lab queue',
   'Google your results at 11pm',
-  'Work out if what you’re buying is real',
-  'Phone around for stock',
-  'Learn to inject from a stranger online',
-  'Wonder who to call when something feels off',
-  'Book your own follow-up bloods',
   'Do it all again in three months',
 ];
 
 const STEPS = [
-  { title: 'Tell us about you.', body: 'A private health screening on your phone. A clinician checks it makes sense to go further, then requests the right bloods for you.', job: 'Answer honestly', pen: 'slow-and-steady' },
-  { title: 'A nurse comes to you.', body: 'Home, office, wherever suits. You choose the slot. One small prick before the good one.', job: 'Open the door', pen: 'the-glow-up' },
-  { title: 'We get it tested.', body: 'Your sample goes straight to the lab. No forms to carry, no queue, no chasing anyone for anything.', job: 'Nothing', pen: 'all-day-energy' },
-  { title: 'Your doctor calls.', body: 'A proper one-on-one online consultation. They go through your numbers in plain English and tell you what they would do.', job: 'Pick up', pen: 'deep-sleep-rebuild' },
-  { title: 'Yes or no. Honestly.', body: 'If a protocol is right for you, your doctor writes your script and we take it from there. If it isn’t, they tell you why. No yes, no prick.', job: 'Nothing', pen: 'sharp-mind' },
-  { title: 'Your protocol, at your door.', body: 'Sent cold, all the way. Then we show you your first dose, so you never have to figure it out alone.', job: 'Sign for it', pen: 'body-sculpt' },
-  { title: 'We keep showing up.', body: 'Dose reminders, check-ins, a clinician to message, follow-up bloods back at your door and your next delivery before you run out.', job: 'Reply when we check in', pen: 'skin-rewind' },
+  { title: 'Tell us about you.', body: 'A private health screening on your phone, read by a clinician. A few minutes, and nobody sends a nurse for nothing.', job: 'Answer honestly' },
+  { title: 'Your doctor calls.', body: 'A proper one-on-one online consultation, not just a form and a tick. Your goals, your history, and what they would do, in plain English.', job: 'Pick up' },
+  { title: 'Yes or no. Honestly.', body: 'If a protocol is right for you, your doctor writes your script. If it isn’t, they tell you why. No yes, no prick.', job: 'Nothing' },
+  { title: 'Your “before” receipt.', body: 'Optional. A nurse comes to your home or office for a baseline blood panel your doctor chooses. You don’t need it. You might want it.', job: 'Open the door, or skip it' },
+  { title: 'Your protocol, at your door.', body: 'Sent cold, all the way, with the Prick Kit. Everything you need, nothing to work out.', job: 'Sign for it' },
+  { title: 'The first prick, together.', body: 'A nurse comes back to you, or joins you on a live video call, and talks you through your first dose start to finish. You do it. They’re right there.', job: 'Roll up your sleeve' },
+  { title: 'Your “after” receipt.', body: 'Check-ins, a clinician to message, and if you did a “before”, follow-up bloods back at your door, side by side with your first, explained by your doctor.', job: 'Look at the numbers' },
 ];
 
 const STACK = [
-  { what: 'Private health screening, read by a clinician', instead: 'Guessing whether this is safe for you' },
-  { what: 'Nurse visit at your home or office', instead: 'A morning off and a lab queue' },
-  { what: 'Blood panel chosen by your doctor', instead: 'A list of tests off the internet' },
-  { what: 'Collection, lab and testing, all handled', instead: 'Carrying forms around and chasing results' },
+  { what: 'A nurse at your door for your first dose', instead: 'A video online and a shaky hand' },
   { what: 'One-on-one online consultation with your doctor', instead: 'A form, a tick and good luck' },
-  { what: 'Your results in plain English, yours to keep', instead: 'Googling your own bloods' },
   { what: 'Your script, if a protocol is right for you', instead: 'Hunting for someone to write one' },
   { what: 'Your protocol, delivered in a full cold chain', instead: 'Phoning around for stock' },
+  { what: 'The Prick Kit: travel case, needles, swabs and a sharps bin', instead: 'Working out what to do with used needles' },
+  { what: 'One named person who runs it all for you', instead: 'A ticket number' },
   { what: 'Reminders, check-ins and a clinician to message', instead: 'Wondering who to call' },
-  { what: 'Follow-up bloods, back at your door', instead: 'Starting the whole admin over' },
+  { what: 'Optional: “before” bloods, taken at your door', instead: 'A morning off and a lab queue' },
+  { what: 'Optional: “after” bloods, side by side, explained by your doctor', instead: 'Guessing whether it’s working' },
 ];
 
 const BONUSES = [
-  { name: 'The First Prick', body: 'Nervous about needles? Most people are. A nurse or a live video call talks you through your first dose, start to finish.', colour: 'var(--pink)' },
-  { name: 'The Prick Kit', body: 'A travel case, needles, swabs and a sharps bin, so you never have to work out what to do with used needles. We take them away at your follow-up.', colour: 'var(--orange)' },
+  { name: 'The First Prick', body: 'Nervous about needles? Most people are. A nurse at your door, or on a live video call, talks you through your first dose, start to finish.', colour: 'var(--pink)' },
+  { name: 'The Receipts', body: 'Your bloods before you start and a few months in, side by side, explained by your doctor. You don’t need them. You might want them.', colour: 'var(--sky)' },
+  { name: 'The Prick Kit', body: 'A travel case, needles, swabs and a sharps bin, so you never have to work out what to do with used needles. We take them away for you.', colour: 'var(--orange)' },
   { name: 'Your Person', body: 'One named human who handles your bookings and deliveries. Not a ticket number. Your health details stay with your clinician.', colour: 'var(--lime)' },
-  { name: 'The Side-by-Side', body: 'Your first bloods next to your follow-up bloods, explained by your doctor. Numbers, not guesses.', colour: 'var(--sky)' },
 ];
 
-const FOR_YOU = ['You’re curious about peptides and don’t know where to start', 'You want your bloods checked before anything goes in your body', 'You’re busy, and a lab queue isn’t happening', 'You’re a little scared of the needle', 'You want one team looking after all of it'];
-const NOT_FOR_YOU = ['You want the cheapest peptides in the country', 'You want a prescription whatever the doctor says', 'You’d rather skip the bloods'];
+const FOR_YOU = ['You’re curious about peptides and want someone to show you how', 'You’re a little (or a lot) scared of the needle', 'You’d rather talk to a doctor than fill in a form', 'You want proof it’s working, not a feeling', 'You’re busy and want one team handling all of it'];
+const NOT_FOR_YOU = ['You want the cheapest peptides in the country', 'You want a prescription whatever the doctor says', 'You’re happy doing it all yourself'];
 
 const FAQ = [
-  { q: 'Do I need this to start a protocol?', a: 'No. This is the extra for people who want it all done for them. Anyone can do the online screening and start a protocol without it, and most people don’t need a blood test. Some protocols do need bloods first, and your clinician will tell you if yours does.' },
+  { q: 'Do I need this to start a protocol?', a: 'No. Most people do the online screening and start without it. This is for people who want someone with them, and proof on paper.' },
+  { q: 'Do I need bloods?', a: 'Not for most peptide protocols, which is why they’re optional here. They’re your receipts: a before and an after, so you can see what changed. Some protocols do need bloods first, and your clinician will tell you if yours does.' },
+  { q: 'What happens at the first-dose visit?', a: 'Once your protocol arrives, a nurse comes to you and talks you through your first dose. You do it, they’re right there, and you can ask anything. Prefer a screen? Do it on a live video call instead.' },
   { q: 'Where do you come to?', a: 'Tell us where you are and we’ll let you know when a nurse can get to you.' },
-  { q: 'What happens if the doctor says no?', a: 'You keep your bloods and you get a straight explanation of why, plus what your doctor would look at instead. No yes, no prick.' },
-  { q: 'Why do I start with a screening?', a: 'Labs need a doctor’s request, and some people shouldn’t go further at all. A few minutes on your phone means nobody sends a nurse for nothing.' },
-  { q: 'I had bloods done recently. Do I need new ones?', a: 'Maybe not. Tell us in your screening and your doctor will let you know if they’re recent and complete enough.' },
+  { q: 'What happens if the doctor says no?', a: 'You get a straight explanation of why, plus what your doctor would look at instead. No yes, no prick.' },
+  { q: 'I had bloods done recently. Can they be my “before”?', a: 'Maybe. Tell us in your screening and your doctor will let you know if they’re recent and complete enough.' },
   { q: 'Who sees my results?', a: 'Your clinician and the people who need them to do your test. Not delivery, not support, not your employer.' },
 ];
 
@@ -110,7 +110,7 @@ function Film() {
     <section id="film" className="pkg-film section" aria-labelledby="film-title">
       <div className="container">
         <h2 id="film-title" className="display pkg-h2" data-reveal>
-          Fifty seconds. <span className="serif-i">No lab queue.</span>
+          Fifty seconds. <span className="serif-i">Feet up.</span>
         </h2>
         <div className="pkg-film__frame" data-reveal style={delay(120)}>
           <ScrollFilm
@@ -136,21 +136,22 @@ export function RoyalPrickPage() {
           <div>
             <p className="eyebrow">The Royal Prick Experience</p>
             <h1 className="display pkg-hero__title">
-              Just open
+              Hands on.
               <br />
-              the door.
+              Receipts in.
               <span className="serif-i">We&apos;ll do the rest.</span>
             </h1>
             <p className="pkg-hero__lead">
-              A nurse comes to you for your bloods. We get them tested. Your doctor reads them and talks you through them. If
-              they say yes, your protocol comes to you and we stay with you after that. You don&apos;t go anywhere.
+              A nurse comes to you and talks you through your first dose, start to finish. Your doctor talks to you one-on-one,
+              not just through a form. And if you want proof it&apos;s working, we take your bloods before and after so you can
+              see what changed. You don&apos;t go anywhere.
             </p>
             <div className="pkg-actions">
               <a href="#summon" className="btn">Get the royal treatment</a>
               <a href="#included" className="link-arrow">See what&apos;s in it</a>
             </div>
             <p className="pkg-hero__note">
-              Purely optional. You don&apos;t need this package, or a blood test, to start a peptide protocol. Some protocols do need bloods first, and your clinician will tell you if yours does.{' '}
+              You don&apos;t need bloods to start a peptide protocol. You might want receipts. This whole package is optional, and most people start online without it. Some protocols do need bloods first, and your clinician will tell you if yours does.{' '}
               <Link href="/start">Just want to get started?</Link>
             </p>
           </div>
@@ -163,13 +164,13 @@ export function RoyalPrickPage() {
       <section className="pkg-list section">
         <div className="container pkg-list__grid">
           <div data-reveal>
-            <p className="eyebrow">Bloods and a doctor, the usual way</p>
+            <p className="eyebrow">Doing it alone</p>
             <h2 className="display pkg-h2">
-              The full works
+              Your first prick
               <br />
               shouldn&apos;t be a
               <br />
-              second job.
+              solo mission.
             </h2>
             <p className="serif-i pkg-list__note">So we took the whole list off yours.</p>
           </div>
@@ -225,7 +226,7 @@ export function RoyalPrickPage() {
       <section className="section">
         <div className="container">
           <div data-reveal>
-            <p className="eyebrow">Also included</p>
+            <p className="eyebrow">The good bits</p>
             <h2 className="display pkg-h2">Because the small<br />stuff is the stuff.</h2>
           </div>
           <div className="pkg-bonuses">
@@ -239,8 +240,8 @@ export function RoyalPrickPage() {
         </div>
       </section>
 
-      <EditorialStatement top="Most pricks make you do all the work." bottom="This one treats you like royalty.">
-        <p>We do the heavy lifting. All of it.</p>
+      <EditorialStatement top="Most pricks leave you to it." bottom="This one holds your hand, and shows you the receipts.">
+        <p>Hands on, all the way. Receipts, if you want them.</p>
         <p className="small muted">{SOURCE_LINE}</p>
       </EditorialStatement>
 
@@ -253,7 +254,7 @@ export function RoyalPrickPage() {
           <div data-reveal style={delay(120)}>
             <h2 className="display pkg-h2">It&apos;s not if</h2>
             <ul className="checklist pkg-fit__no">{NOT_FOR_YOU.map((t) => <li key={t}>{t}</li>)}</ul>
-            <p>Rather skip the bloods? No problem. <Link href="/start">Find your prick</Link> and do your assessment online, no package needed.</p>
+            <p>Happy doing it yourself? Good, most people are. <Link href="/start">Find your prick</Link> and do your assessment online, no package and no bloods needed.</p>
             <p>Already on a prescribed protocol? <Link href="/start?route=repeat">Repeating your script</Link> is quicker.</p>
           </div>
         </div>
