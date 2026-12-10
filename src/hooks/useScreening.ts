@@ -91,6 +91,15 @@ export function rememberedGoals(): RememberedGoals | null {
   return null;
 }
 
+/** A screening was sent from this device before. */
+export function screeningSentBefore(): boolean {
+  try {
+    return Boolean(JSON.parse(window.localStorage.getItem(GOALS_KEY) ?? 'null')?.sentAt);
+  } catch {
+    return false;
+  }
+}
+
 export function useScreening() {
   const state = useSyncExternalStore(subscribe, snapshot, () => EMPTY);
   const update = useCallback((patch: Partial<ScreeningState> | ((s: ScreeningState) => Partial<ScreeningState>)) => {
@@ -102,7 +111,7 @@ export function useScreening() {
   const done = useCallback(() => {
     const goals = rememberedGoals();
     try {
-      if (goals) window.localStorage.setItem(GOALS_KEY, JSON.stringify(goals));
+      window.localStorage.setItem(GOALS_KEY, JSON.stringify({ goals: goals?.goals ?? [], destination: goals?.destination, sentAt: new Date().toISOString() }));
     } catch {
       // Storage unavailable: nothing to remember.
     }

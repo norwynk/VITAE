@@ -24,7 +24,7 @@ import {
   visibleQuestions,
 } from '@/domain/intake';
 import { SA_PROVINCES, ageOn, localDate } from '@/domain/model';
-import { useScreening } from '@/hooks/useScreening';
+import { screeningSentBefore, useScreening } from '@/hooks/useScreening';
 import { useSignedIn } from '@/hooks/useSignedIn';
 import { useSide } from '@/hooks/useSide';
 import { MEN_GOALS, goalForSide } from '@/brand/side';
@@ -162,6 +162,13 @@ export function Questionnaire({
   const topRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const signedIn = useSignedIn();
+  // Already sent a screening from here: don't walk them through it all again by accident.
+  const [sentBefore, setSentBefore] = useState(false);
+  const [again, setAgain] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSentBefore(screeningSentBefore());
+  }, []);
 
   // The way in decides the route: "Repeat your script" means a script; a goal card means new.
   // It replaces an answer left on this device by an earlier visit, and starts the route again if it changed.
@@ -369,6 +376,29 @@ export function Questionnaire({
           ? 'Last stop. Nearly there.'
           : null
       : null;
+
+  if (sentBefore && !again && !back && !initialStop && !hhEntry && typeof state.answers.firstName !== 'string') {
+    return (
+      <>
+        <SiteNav cta={false} />
+        <main className="intake" style={accent}>
+          <div className="container narrow stop-head" style={{ paddingTop: 'var(--space-5)' }}>
+            <p className="eyebrow">Already done</p>
+            <h1 className="display intake__title">You&apos;ve already done your screening.</h1>
+            <p className="intake__lead">Your doctor has it. Your likely pens, and anything you&apos;ve asked about, are waiting in your account.</p>
+            <div className="row" style={{ gap: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
+              <Link href="/app" className="btn">
+                See my pens
+              </Link>
+              <button type="button" className="link-arrow" onClick={() => setAgain(true)}>
+                Something’s changed: update my answers
+              </button>
+            </div>
+          </div>
+        </main>
+      </>
+    );
+  }
 
   return (
     <>
