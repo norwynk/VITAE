@@ -100,7 +100,7 @@ function RoyalPrick() {
   );
 }
 
-/** The 50-second film. It plays by itself when scrolled to. */
+/** The 21-second film. It plays by itself when scrolled to. */
 function Film() {
   // The homepage links straight here, so land on the film and let it start.
   useEffect(() => {
@@ -110,17 +110,17 @@ function Film() {
     <section id="film" className="pkg-film section" aria-labelledby="film-title">
       <div className="container">
         <h2 id="film-title" className="display pkg-h2" data-reveal>
-          Fifty seconds. <span className="serif-i">Feet up.</span>
+          Twenty seconds. <span className="serif-i">Feet up.</span>
         </h2>
         <div className="pkg-film__frame" data-reveal style={delay(120)}>
           <ScrollFilm
             className="pkg-film__video"
-            src="/video/the-royal-prick-experience.mp4"
-            poster="/video/the-royal-prick-experience.jpg"
+            src="/video/royal-prick-hands-on.mp4"
+            poster="/video/royal-prick-hands-on.jpg"
             width={1920}
             height={1080}
-            length="0:50"
-            label="The Royal Prick Experience: a 50-second animated film, with captions"
+            length="0:21"
+            label="The Royal Prick Experience: a 21-second film, with every line written on screen"
           />
         </div>
       </div>

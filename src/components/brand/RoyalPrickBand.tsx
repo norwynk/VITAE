@@ -26,14 +26,14 @@ export function RoyalPrickBand() {
             Purely optional. Most people start online, with no package and no blood test. Some protocols do need bloods first, and your clinician will tell you if yours does.
           </p>
         </div>
-        <Link href="/royal-prick#film" className="royal-band__film" aria-label="Watch the 50-second film about the Royal Prick Experience">
+        <Link href="/royal-prick#film" className="royal-band__film" aria-label="Watch the 21-second film about the Royal Prick Experience">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/video/the-royal-prick-experience.jpg" alt="" width={1920} height={1080} loading="lazy" />
+          <img src="/video/royal-prick-hands-on.jpg" alt="" width={1920} height={1080} loading="lazy" />
           <span className="explainer__play">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M8 5.5v13l11-6.5z" />
             </svg>
-            <span>Watch · 0:50</span>
+            <span>Watch · 0:21</span>
           </span>
         </Link>
       </div>
