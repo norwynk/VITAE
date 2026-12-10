@@ -89,6 +89,7 @@ function buildRoute(
   answers: IntakeAnswers,
   askDestination: boolean,
   askRoute: boolean,
+  quick: boolean,
 ) {
   const stops: string[] = [];
   // Only asked when nothing upstream (home goal cards, the quiz, a pen page) already told us.
@@ -96,13 +97,16 @@ function buildRoute(
   const addSection = (s: IntakeSection) => {
     // The way in already said new or repeat: don't ask again.
     if (s.id === 'start' && !askRoute) return;
-    // The opening question (new, or repeating a script) comes before the route itself.
-    const stop = s.id === 'start' ? -1 : stops.push(s.label) - 1;
     // Chunk every question, then hide the ones that don't apply, so a follow-up appearing never moves another question.
     const visible = new Set(visibleQuestions(s, answers).filter((q) => q.id !== 'pathway'));
     const parts = chunk(s.questions)
       .map((c) => c.filter((q) => visible.has(q)))
-      .filter((c) => c.length);
+      .filter((c) => c.length)
+      // The quick version: only screens with something the clinician needs. Optional questions on those screens stay.
+      .filter((c) => !quick || c.some((q) => onScreen(q).required));
+    if (!parts.length) return;
+    // The opening question (new, or repeating a script) comes before the route itself.
+    const stop = s.id === 'start' ? -1 : stops.push(s.label) - 1;
     parts.forEach((questions, part) => screens.push({ kind: 'section', stop, section: s, questions, part, parts: parts.length }));
   };
   for (const s of sections) {
@@ -202,12 +206,15 @@ export function Questionnaire({
   const hh = hhNow;
 
   const sections = sectionsFor(state.answers);
+  // PRICK's new screenings offer the quick version. Happy Hormones (bloods first) and repeat scripts keep every question.
+  const canBeQuick = !hhEntry && !isRepeatRoute(state.answers);
   const { stops, screens } = buildRoute(
     sections,
     state.answers,
     // Once asked here it stays on the route.
     state.destinationFrom === 'asked' || (state.destinationFrom !== 'known' && !known),
     !entryRoute,
+    canBeQuick && !state.full,
   );
   const step = Math.min(state.step, screens.length - 1);
   const screen = screens[step];
@@ -221,6 +228,16 @@ export function Questionnaire({
       else answers[id] = v;
       return { answers, completedAt: undefined };
     });
+
+  // Quick or full: stay on the same question, or the first screen of the same part.
+  const switchLength = (full: boolean) => {
+    const here = screen.kind === 'section' ? screen : null;
+    const next = buildRoute(sections, state.answers, state.destinationFrom === 'asked' || (state.destinationFrom !== 'known' && !known), !entryRoute, canBeQuick && !full).screens;
+    const same = here ? next.findIndex((sc) => sc.kind === 'section' && sc.questions.includes(here.questions[0])) : -1;
+    const sameSection = here ? next.findIndex((sc) => sc.kind === 'section' && sc.section.id === here.section.id) : -1;
+    const later = here ? next.findIndex((sc, i) => i > 0 && sc.kind !== 'section') : -1;
+    update({ full, step: same >= 0 ? same : sameSection >= 0 ? sameSection : here ? Math.max(later, 0) : Math.min(step, next.length - 1) });
+  };
 
   const go = (n: number) => {
     setProblem(null);
@@ -246,7 +263,7 @@ export function Questionnaire({
   };
 
   // The whole screening, checked the way the server will check it, so nothing missed early surfaces at the very end.
-  const firstGap = (): { at: number; problem: string } | null => {
+  const firstGap = (): { at: number; problem: string; full?: boolean } | null => {
     for (let i = 0; i < screens.length; i++) {
       const p = check(screens[i]);
       if (p) return { at: i, problem: p };
@@ -254,12 +271,19 @@ export function Questionnaire({
     const server = validateIntake(knownAnswers(state.answers), SA_PROVINCES);
     if (!server.problem) return null;
     const at = screens.findIndex((sc) => sc.kind === 'section' && sc.questions.some((q) => q.id === server.questionId));
+    if (at < 0 && canBeQuick && !state.full) {
+      // An answer on a screen the quick version skips (left from an older visit): open the full version there.
+      const full = buildRoute(sections, state.answers, state.destinationFrom === 'asked' || (state.destinationFrom !== 'known' && !known), !entryRoute, false).screens;
+      const there = full.findIndex((sc) => sc.kind === 'section' && sc.questions.some((q) => q.id === server.questionId));
+      return { at: Math.max(there, 0), problem: server.problem, full: true };
+    }
     return { at: Math.max(at, 0), problem: server.problem };
   };
   // Takes them to the first thing that needs an answer, and says what. Returns true if there was one.
   const sendToGap = () => {
     const gap = firstGap();
     if (!gap) return false;
+    if (gap.full) update({ full: true });
     go(gap.at);
     setProblem(gap.problem);
     return true;
@@ -473,6 +497,25 @@ export function Questionnaire({
                 </button>
               )}
             </div>
+          )}
+          {screen.kind === 'section' && canBeQuick && (
+            <p className="small intake__length">
+              {state.full ? (
+                <>
+                  You&apos;re answering everything.{' '}
+                  <button type="button" className="link-arrow" onClick={() => switchLength(false)}>
+                    Just the essentials
+                  </button>
+                </>
+              ) : (
+                <>
+                  Quick version: just what your doctor needs, about 5 minutes.{' '}
+                  <button type="button" className="link-arrow" onClick={() => switchLength(true)}>
+                    Tell them everything instead
+                  </button>
+                </>
+              )}
+            </p>
           )}
           <p className="muted small intake__privacy">Private. Only your clinician sees your answers. Saved on this device as you go, and sent only when you finish.</p>
         </div>

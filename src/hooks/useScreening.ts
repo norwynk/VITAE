@@ -17,6 +17,8 @@ export interface ScreeningState {
   destinationFrom?: 'known' | 'asked';
   /** The pens (and side) "What would you like help with?" was last filled in from. */
   helpFor?: string;
+  /** Asked for every question, the optional ones too. Off by default: the quick version asks only what the clinician needs. */
+  full?: boolean;
   /** Index of the screen they reached. */
   step: number;
   completedAt?: string;

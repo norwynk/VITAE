@@ -42,7 +42,7 @@ import { listRecord, parseListEntry } from '../../src/domain/prickList';
 import { SIGNED_URL_TTL_MS, assertDocumentAccess, validateDocumentRegistration } from '../../src/domain/documents';
 import { loadCatalogueScope, loadMemberScope, loadWorkspace } from './store';
 import { runReminderSweep } from './reminders';
-import { MAIL_LOGIN, emailsFor, notifyTeam, send, sendTestEmail } from './mail';
+import { MAIL_LOGIN, emailsFor, notifyRoyalSummons, notifyTeam, send, sendTestEmail } from './mail';
 import { runWaitingSweep } from './waiting';
 
 initializeApp();
@@ -225,15 +225,18 @@ export const joinPrickList = onCall(callableOptions, async (request) => {
   }
 });
 
-export const summonRoyalPrick = onCall(callableOptions, async (request) => {
+export const summonRoyalPrick = onCall({ ...callableOptions, secrets: [MAIL_LOGIN] }, async (request) => {
   try {
     const summons = parseSummons(request.data);
     if (summons) {
       const ref = db.doc(`royalSummons/${summons.id}`);
-      await db.runTransaction(async (tx) => {
+      const isNew = await db.runTransaction(async (tx) => {
         const record = summonsRecord(summons, (await tx.get(ref)).data() as RoyalSummons | undefined, new Date());
         if (record) tx.set(ref, toFirestoreData(record));
+        return record !== null;
       });
+      // Only a new request: someone pressing the button twice doesn't email twice.
+      if (isNew) await notifyRoyalSummons(db, summons);
     }
     return { ok: true };
   } catch (e) {

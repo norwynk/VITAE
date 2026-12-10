@@ -13,7 +13,18 @@ export function AboutPage() {
       <article className="about container">
         <p className="eyebrow">About us</p>
         <h1 className="display about__title">
-          Behind PR<span className="about__i">I</span>CK.
+          Behind{' '}
+          <span className="about__word">
+            PR
+            <span className="visually-hidden">I</span>
+            <svg className="about__i" viewBox="0 0 64 64" aria-hidden="true">
+              <rect x="24.95" y="6.4" width="14.1" height="51.2" />
+              <rect x="24.95" y="6.4" width="14.1" height="51.2" transform="rotate(60 32 32)" />
+              <rect x="24.95" y="6.4" width="14.1" height="51.2" transform="rotate(-60 32 32)" />
+              <circle cx="32" cy="32" r="4.5" fill="var(--cream, #f5f3ef)" />
+            </svg>
+            CK.
+          </span>
         </h1>
         <div className="about__body">
           <p className="about__lead">

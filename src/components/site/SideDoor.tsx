@@ -56,7 +56,7 @@ export function SideDoor() {
     <div className={`side-door${opening ? ` is-opening is-opening--${opening}` : ''}`} role="dialog" aria-modal="true" aria-labelledby="side-door-title">
       <div className="side-door__inner">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/prick-logo-white.png" alt="PRICK" width={900} height={277} className="side-door__logo" />
+        <img src="/brand/prick-wordmark-white.png" alt="PRICK" width={1200} height={280} className="side-door__logo" />
         <h2 id="side-door-title" className="display side-door__title">
           Which way?
         </h2>
