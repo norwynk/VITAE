@@ -91,6 +91,26 @@ export async function sendTestEmail(requestedBy: string): Promise<{ from: string
 const contactLines = (member: MemberRecord | undefined) => [`Email: ${member?.email || 'not given'}`, `Mobile: ${member?.phone ?? 'not given'}`];
 
 /** After a command succeeds: tell the people who need to act. Never throws. */
+/** Someone asked us to phone them about the Royal Prick: tell the admins at once, while they're keen. Contact details only. */
+export async function notifyRoyalSummons(db: Firestore, s: { name: string; phone: string; area: string }) {
+  try {
+    await send(
+      await emailsFor(db, ['SUPER_ADMIN']),
+      `Royal Prick: please phone ${s.name}`,
+      [
+        `${s.name} asked us to phone them about the Royal Prick Experience.`,
+        '',
+        `Phone: ${s.phone}`,
+        `Area: ${s.area}`,
+        '',
+        `It's on the admin page too, where you can mark it as called: ${SITE}/app`,
+      ].join('\n'),
+    );
+  } catch (e) {
+    logger.warn('Royal summons email failed', e);
+  }
+}
+
 export async function notifyTeam(db: Firestore, command: Command, memberId: string | undefined, resultId: string | undefined, actorRole: Role) {
   try {
     if (command.type === 'onboard' && memberId) {

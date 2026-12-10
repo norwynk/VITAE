@@ -48,7 +48,7 @@ const ORGANIZATION = {
   '@type': 'Organization',
   name: SERVICE_NAME,
   url: siteUrl(),
-  logo: `${siteUrl()}/brand/prick-logo.png`,
+  logo: `${siteUrl()}/brand/prick-wordmark.png`,
   description: DESCRIPTION,
   areaServed: 'ZA',
 };

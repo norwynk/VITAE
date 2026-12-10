@@ -1,4 +1,5 @@
 import { ImageResponse } from 'next/og';
+import { OG_WORDMARK } from './og-wordmark';
 
 export const alt = 'PRICK: not all pricks are created equal';
 export const size = { width: 1200, height: 630 };
@@ -9,9 +10,8 @@ export default function OpenGraphImage() {
   return new ImageResponse(
     (
       <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '72px', background: '#fbf6ee' }}>
-        <div style={{ display: 'flex', fontSize: 44, fontWeight: 800, letterSpacing: 2, color: '#111' }}>
-          PR<span style={{ color: '#ff1f78' }}>!</span>CK
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={OG_WORDMARK} alt="PRICK" width={220} height={51} />
         <div style={{ display: 'flex', flexDirection: 'column', marginTop: 36, fontSize: 92, fontWeight: 800, lineHeight: 1, textTransform: 'uppercase' }}>
           <span style={{ color: '#111' }}>Not all pricks</span>
           <span style={{ color: '#ff1f78' }}>are created equal.</span>

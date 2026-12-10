@@ -20,6 +20,8 @@ export function LiveAuthGate({ onReady, error }: { onReady: () => Promise<void>;
   );
   const [resolver, setResolver] = useState<MultiFactorResolver | null>(null);
   const [enrol, setEnrol] = useState(false);
+  // Arrived from the email link in a browser that isn't signed in: say where to go next.
+  const [fromLink, setFromLink] = useState(cameFromEmailLink);
   // Bumped after user.reload(), which mutates the same User object in place.
   const [reloads, setReloads] = useState(0);
 
@@ -54,6 +56,33 @@ export function LiveAuthGate({ onReady, error }: { onReady: () => Promise<void>;
     })();
   }, [user, reloads, onReady]);
 
+  // Waiting for the email link: carry on by itself the moment it's tapped, here or on another device or browser.
+  const waitingFor = user && !user.emailVerified ? user : null;
+  useEffect(() => {
+    if (!waitingFor) return;
+    let stopped = false;
+    const check = async () => {
+      try {
+        await waitingFor.reload();
+        if (stopped || !waitingFor.emailVerified) return;
+        await waitingFor.getIdToken(true);
+        setReloads((n) => n + 1);
+      } catch {
+        // Offline for a moment: the next check tries again.
+      }
+    };
+    const timer = window.setInterval(check, 4000);
+    const onBack = () => document.visibilityState === 'visible' && void check();
+    document.addEventListener('visibilitychange', onBack);
+    window.addEventListener('focus', onBack);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onBack);
+      window.removeEventListener('focus', onBack);
+    };
+  }, [waitingFor]);
+
   if (!firebaseConfigured()) {
     return <Notice tone="warn">Sign-in isn&apos;t available right now. Please try again later.</Notice>;
   }
@@ -85,8 +114,12 @@ export function LiveAuthGate({ onReady, error }: { onReady: () => Promise<void>;
 
   if (user && !user.emailVerified) {
     return (
-      <AuthCard title="Check your inbox." lead={`We sent a link to ${user.email}. Tap it to confirm it's you, then come back here.`}>
-        <p className="muted small">Can&apos;t see it? Check your spam or promotions folder.</p>
+      <AuthCard title="Check your inbox." lead={`We sent a link to ${user.email}. Tap it to confirm it's you, then come back to this page.`}>
+        <p>
+          <strong>Keep this page open.</strong> Your answers are saved here, and it carries on by itself as soon as you&apos;ve tapped the
+          link.
+        </p>
+        <p className="muted small">Can&apos;t see it? Check your spam or promotions folder. It comes from noreply@prick-c3c43.firebaseapp.com.</p>
         {note}
         <div className="row">
           <button
@@ -179,6 +212,21 @@ export function LiveAuthGate({ onReady, error }: { onReady: () => Promise<void>;
   }
 
   const signup = mode === 'signup';
+  if (!user && fromLink && !signup) {
+    return (
+      <AuthCard title="Email confirmed." lead="Thank you. Now go back to the page where you answered your questions. It carries on by itself from there.">
+        <p className="muted small">
+          Your answers are kept in the browser you filled them in on, which may be a different app from this one (for example Instagram,
+          Facebook or Safari).
+        </p>
+        <div className="row">
+          <button type="button" className="secondary" onClick={() => setFromLink(false)}>
+            Sign in here instead
+          </button>
+        </div>
+      </AuthCard>
+    );
+  }
   return (
     <AuthCard
       title={signup ? 'Create your account.' : 'Welcome back.'}
@@ -565,7 +613,12 @@ function EnrolTotp({ user, onDone }: { user: User; onDone: () => Promise<void> }
 }
 
 function continueSettings() {
-  return { url: `${window.location.origin}/app` };
+  return { url: `${window.location.origin}/app?confirmed=1` };
+}
+
+/** Landed here from the email link, in a browser that isn't signed in (often the mail app's own browser). */
+function cameFromEmailLink(): boolean {
+  return typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('confirmed');
 }
 
 /** Verification email that brings them back to their account; plain link if this site isn't an authorised domain yet. */
