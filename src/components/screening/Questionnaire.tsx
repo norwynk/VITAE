@@ -38,6 +38,7 @@ import { PenField } from '../member/PenSafety';
 import { HHHeader } from '../brand/HappyHormonesChrome';
 import { SiteNav } from '../site/SiteNav';
 import { Notice } from '../ui';
+import { CONTACT } from '@/brand/contact';
 import { Field } from './Fields';
 
 /** Adults only: checked as soon as a date of birth is entered. */
@@ -630,6 +631,9 @@ export function Questionnaire({
             </p>
           )}
           <p className="muted small intake__privacy">Private. Only your clinician sees your answers. Saved on this device as you go, and sent only when you finish.</p>
+          <p className="muted small intake__privacy">
+            Rather ask first? Call us on <a href={`tel:${CONTACT.tel}`}>{CONTACT.display}</a>.
+          </p>
         </div>
       </main>
     </>

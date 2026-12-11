@@ -2,7 +2,9 @@
  * Weight-loss treatments that aren't offered on the site can still be
  * discussed in a personal clinical consultation. Never names them.
  */
-export const CONSULT_PHONE = { display: '082 457 1926', tel: '+27824571926', who: 'Dr Kylee' };
+import { CONTACT } from '@/brand/contact';
+
+export const CONSULT_PHONE = CONTACT;
 
 export function ConsultCard({ variant = 'card' }: { variant?: 'card' | 'inline' }) {
   if (variant === 'inline') {

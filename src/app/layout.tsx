@@ -4,6 +4,7 @@ import { Anton, Caveat, DM_Sans, Fraunces } from 'next/font/google';
 import { SIDE_KEY } from '@/brand/side';
 import { SERVICE_NAME, indexable, publicDataMode, siteUrl } from '@/config';
 import { StartAtTop } from '@/components/site/StartAtTop';
+import { CONTACT } from '@/brand/contact';
 import './globals.css';
 
 const display = Anton({ weight: '400', subsets: ['latin'], variable: '--font-display-loaded', display: 'swap' });
@@ -52,6 +53,8 @@ const ORGANIZATION = {
   logo: `${siteUrl()}/brand/prick-wordmark.png`,
   description: DESCRIPTION,
   areaServed: 'ZA',
+  telephone: CONTACT.international,
+  contactPoint: { '@type': 'ContactPoint', telephone: CONTACT.international, contactType: 'customer service', areaServed: 'ZA', availableLanguage: 'English' },
 };
 
 export const viewport: Viewport = { themeColor: '#fbf6ee' };
