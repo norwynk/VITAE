@@ -802,11 +802,11 @@ label.pen-questions__q { font-size: var(--step-0); }
 .goals__grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
 .goal-card { position: relative; display: block; aspect-ratio: 4 / 5; border-radius: var(--radius-m); overflow: hidden; color: #fff; text-decoration: none; background: var(--goal); isolation: isolate; }
 .goal-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 700ms var(--ease-out); z-index: -2; }
-.goal-card::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgb(0 0 0 / 0) 40%, rgb(0 0 0 / 0.62) 100%); }
+.goal-card::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgb(0 0 0 / 0) 34%, rgb(0 0 0 / 0.35) 58%, rgb(0 0 0 / 0.78) 100%); }
 .goal-card:hover img, .goal-card:focus-visible img { transform: scale(1.05); }
 .goal-card:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .goal-card__text { position: absolute; left: var(--space-2); right: 3.6rem; bottom: var(--space-2); display: grid; gap: 0.35rem; }
-.goal-card__title { font-family: var(--font-display); text-transform: uppercase; font-size: var(--step-2); line-height: 0.95; }
+.goal-card__title { font-family: var(--font-display); text-transform: uppercase; font-size: var(--step-2); line-height: 0.95; text-shadow: 0 2px 14px rgb(0 0 0 / 0.45); }
 .goal-card__covers { font-size: 0.92rem; line-height: 1.3; opacity: 0.92; }
 .goal-card__go { position: absolute; right: var(--space-2); bottom: var(--space-2); width: 2.6rem; height: 2.6rem; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--goal); font-weight: 700; transition: transform var(--dur-fast); }
 .goal-card:hover .goal-card__go { transform: translateX(3px); }
