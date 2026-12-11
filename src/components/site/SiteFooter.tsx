@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CONTACT } from '@/brand/contact';
 import { SOURCE_LINE } from '@/brand/source';
 import { publicDataMode } from '@/config';
 import { Logo } from './Logo';
@@ -30,6 +31,15 @@ export function SiteFooter() {
               <li><Link href="/#how-it-works">How it works</Link></li>
               <li><Link href="/about">About us</Link></li>
             </ul>
+          </div>
+          <div>
+            <p className="eyebrow">Talk to us</p>
+            <a className="site-footer__phone" href={`tel:${CONTACT.tel}`}>
+              {CONTACT.display}
+            </a>
+            <p className="small" style={{ opacity: 0.75 }}>
+              Questions before you start, or along the way? Call us. You&apos;ll speak to {CONTACT.who}, our clinical lead.
+            </p>
           </div>
           <div>
             <p className="eyebrow">The serious bit</p>

@@ -40,6 +40,7 @@ import { groupsFor, invalidAnswer } from '@/domain/penQuestions';
 import { latestPenAnswers } from '@/domain/safety';
 import { clearPendingRequest, pendingRequest, useScreening } from '@/hooks/useScreening';
 import { OnRepeat, renewalsDue } from './OnRepeat';
+import { CONTACT } from '@/brand/contact';
 import { PushReminders } from './PushReminders';
 
 const TABS = ['Overview', 'Plan', 'Orders', 'Messages', 'My health'] as const;
@@ -127,6 +128,9 @@ export function MemberHome() {
         <NutritionAndTesting />
         <Consents />
       </div>
+      <p className="muted small member__call">
+        Questions? Call us on <a href={`tel:${CONTACT.tel}`}>{CONTACT.display}</a>, or send a message here.
+      </p>
     </div>
   );
 }

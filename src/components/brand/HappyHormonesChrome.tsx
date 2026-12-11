@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
+import { CONTACT } from '@/brand/contact';
 import '@/app/happy-hormones/happy-hormones.css';
 
 /**
@@ -122,6 +123,7 @@ export function HHFooter() {
             </Link>
           ))}
           <Link href="/app">My account</Link>
+          <a href={`tel:${CONTACT.tel}`}>Call us: {CONTACT.display}</a>
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
           <Link href="/">A PRICK sister brand</Link>
