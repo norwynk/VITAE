@@ -28,7 +28,7 @@ export function RoyalPrickBand() {
         </div>
         <Link href="/royal-prick#film" className="royal-band__film" aria-label="Watch the 21-second film about the Royal Prick Experience">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/video/royal-prick-hands-on.jpg" alt="" width={1920} height={1080} loading="lazy" />
+          <img src="/brand/dick-royal.jpg" alt="" width={1920} height={1080} loading="lazy" />
           <span className="explainer__play">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M8 5.5v13l11-6.5z" />
