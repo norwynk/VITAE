@@ -242,3 +242,9 @@
 .jtt-table .pkg-table__head span:not(:first-child) { text-align: center; }
 .jtt-table .pkg-table__head, .jtt-table .pkg-table__row { grid-template-columns: 2fr 1fr 1fr; }
 .jtt-table .pkg-table__head span:last-child { display: block; }
+
+/* Anton ships one weight: stop the browser smearing a fake bold onto <strong> headings. */
+[class*='tip-'],
+[class*='jtt-'] {
+  font-synthesis-weight: none;
+}
