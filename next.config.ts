@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
       { source: '/my-pens', destination: '/app', permanent: false },
       // Short enough for a bio: prick.co.za/list?from=instagram
       { source: '/list', destination: '/the-prick-list', permanent: false },
+      // The Royal Prick Experience gave way to Just the Tip; old links land on it.
+      { source: '/royal-prick', destination: '/just-the-tip', permanent: false },
     ];
   },
   async headers() {

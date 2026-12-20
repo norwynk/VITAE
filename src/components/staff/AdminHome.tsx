@@ -15,11 +15,12 @@ import { OrderTable } from './OrderTable';
 import { PenReleases } from './PenReleases';
 import { PrickTracker, WaitingOnDoctor } from './PrickTracker';
 import { RoyalSummons } from './RoyalSummons';
+import { JustTheTip } from './JustTheTip';
 import { BloodBank } from './BloodBank';
 import { PrickList } from './PrickList';
 import { StockTable } from './StockTable';
 
-const TABS: AdminTab[] = ['Today', 'Customers', 'Pens', 'Royal Summons', 'The Blood Bank', 'The Prick List', 'Messages', 'Stock and catalogue', 'Behind the scenes'];
+const TABS: AdminTab[] = ['Today', 'Just the Tip', 'Customers', 'Pens', 'Royal Summons', 'The Blood Bank', 'The Prick List', 'Messages', 'Stock and catalogue', 'Behind the scenes'];
 
 interface AdminView {
   tab: AdminTab;
@@ -74,7 +75,8 @@ export function AdminHome() {
       )}
       <h1>The Morning Prick</h1>
       <div className="member-tabs" role="tablist" aria-label="Administration">
-        {TABS.map((t) => (
+        {/* The Royal Prick gave way to Just the Tip: its tab stays only while old summons are still there. */}
+        {TABS.filter((t) => t !== 'Royal Summons' || Object.keys(workspace.store.royalSummons).length > 0).map((t) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'is-current' : ''} onClick={() => go(t)}>
             {t}
           </button>
@@ -83,6 +85,7 @@ export function AdminHome() {
       {tab === 'Today' && <AdminToday brief={morningBrief(workspace.store, new Date())} onGo={go} />}
       {tab === 'Customers' && <Customers stage={stage} person={person} onStage={(s) => go('Customers', s)} onPerson={(id) => navigate({ tab, stage, person: id })} />}
       {tab === 'Pens' && <Pens />}
+      {tab === 'Just the Tip' && <JustTheTip />}
       {tab === 'Royal Summons' && <RoyalSummons />}
       {tab === 'The Blood Bank' && <BloodBank />}
       {tab === 'The Prick List' && <PrickList />}

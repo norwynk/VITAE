@@ -5,7 +5,7 @@ import { rememberSide } from '@/hooks/useSide';
 import { BrandHero } from './brand/BrandHero';
 import { Explainer } from './brand/Explainer';
 import { HappyHormonesBand } from './brand/HappyHormonesBand';
-import { RoyalPrickBand } from './brand/RoyalPrickBand';
+import { JustTheTipBand } from './brand/JustTheTipBand';
 import { MenGoalCards } from './brand/GoalCards';
 import { RepeatScriptBand } from './brand/RepeatScriptBand';
 import { BuiltForMen, ClinicalTrustPanel, EditorialStatement, FinalCta, HowItWorks, MEN_FINALE, PeptideProtocols, SourceSection, SubscriptionPanel } from './brand/Sections';
@@ -31,7 +31,7 @@ export function MenHomePage() {
       <SourceSection />
       <PeptideProtocols men />
       <HappyHormonesBand />
-      <RoyalPrickBand />
+      <JustTheTipBand />
       <RepeatScriptBand />
       <EditorialStatement top="A little prick." bottom="A lot more you.">
         <p>Built to perform. Serious enough to need a clinician&apos;s yes.</p>

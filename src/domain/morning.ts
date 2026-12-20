@@ -3,7 +3,8 @@
  * Built only from what the admin may see, so nothing medical can reach it.
  */
 import { CUSTOMER_STAGES, type CustomerStage, DELIVERY_HOURS, SEND_HOURS, customerStage, journeyStage } from './journey';
-import type { Store } from './model';
+import { type Store, localDate } from './model';
+import { slotTime, tipStage } from './tip';
 import { TEAM_REPLY_HOURS, waitedLabel, waitingOnTeam, workingHours } from './waiting';
 
 const WEEK = 7 * 86_400_000;
@@ -13,7 +14,7 @@ export interface BriefAction {
   text: string;
   who: 'Team' | 'Doctor';
   late: boolean;
-  tab: 'Pens' | 'Messages' | 'Royal Summons' | 'The Blood Bank';
+  tab: 'Pens' | 'Messages' | 'Royal Summons' | 'The Blood Bank' | 'Just the Tip';
 }
 
 export interface MorningBrief {
@@ -22,6 +23,8 @@ export interface MorningBrief {
   toSend: number;
   /** People who asked for the Royal Prick and haven't been phoned. */
   summons: number;
+  /** Just the Tip: calls today, plans to write and R399s to collect before a call. */
+  tip: number;
   /** Happy Hormones members whose bloods still need arranging. */
   bloods: number;
   /** Everyone on The Prick List, and how many joined this week. */
@@ -45,7 +48,24 @@ export function morningBrief(store: Store, now: Date): MorningBrief {
     return (m && `${m.firstName} ${m.lastName}`.trim()) || store.operationalProfiles[memberId]?.displayName || 'A member';
   };
 
+  const today = localDate(now);
+  const tipActions: BriefAction[] = Object.values(store.tipJourneys).flatMap((j): BriefAction[] => {
+    const who = name(j.memberId);
+    const out: BriefAction[] = [];
+    if (j.callAt && !j.callDoneAt && localDate(new Date(j.callAt)) === today) {
+      out.push({ key: `tipcall_${j.id}`, text: `Pillow Talk with ${who} at ${slotTime(j.callAt)} (${j.ownerName ?? 'an owner'})`, who: 'Team', late: false, tab: 'Just the Tip' });
+    }
+    if (j.slotId && !j.paidAt && !j.callDoneAt) {
+      out.push({ key: `tippay_${j.id}`, text: `Get ${who}'s R399 in before their Pillow Talk`, who: 'Team', late: Boolean(j.callAt && localDate(new Date(j.callAt)) <= today), tab: 'Just the Tip' });
+    }
+    if (tipStage(store, j) === 'TALKED') {
+      out.push({ key: `tipplan_${j.id}`, text: `Write ${who}'s Prick Plan (${j.ownerName ?? 'their owner'})`, who: 'Team', late: workingHours(j.callDoneAt!, now) >= TEAM_REPLY_HOURS, tab: 'Just the Tip' });
+    }
+    return out;
+  });
+
   const actions: BriefAction[] = [
+    ...tipActions,
     ...summons.map((s): BriefAction => ({
       key: `summons_${s.id}`,
       text: `Phone ${s.name} about the Royal Prick (${s.area})`,
@@ -105,6 +125,7 @@ export function morningBrief(store: Store, now: Date): MorningBrief {
     withDoctor: members.reduce((n, m) => n + (m.penJourneys ?? []).filter((j) => !j.decidedAt).length, 0),
     toSend: toSend.length,
     summons: summons.length,
+    tip: tipActions.length,
     bloods: bloods.length,
     prickList: (() => {
       const on = Object.values(store.prickList).filter((e) => e.status === 'IN');

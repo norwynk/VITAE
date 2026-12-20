@@ -71,6 +71,10 @@ export const COLLECTIONS = [
   'phoneCalls',
   'royalSummons',
   'prickList',
+  'tipJourneys',
+  'tipScores',
+  'prickPlans',
+  'pillowSlots',
 ] as const;
 export type CollectionName = (typeof COLLECTIONS)[number];
 
@@ -108,6 +112,9 @@ export const MEMBER_COLLECTIONS = [
   'repeatDeliveries',
   'penReleases',
   'phoneCalls',
+  'tipJourneys',
+  'tipScores',
+  'prickPlans',
 ] as const satisfies readonly CollectionName[];
 export type MemberCollectionName = (typeof MEMBER_COLLECTIONS)[number];
 
@@ -331,7 +338,7 @@ export interface DnaInsight {
   summary: string;
 }
 
-export const DOCUMENT_CATEGORIES = ['LAB_RESULT', 'PRESCRIPTION', 'IDENTITY', 'MEDICAL_LETTER', 'OTHER'] as const;
+export const DOCUMENT_CATEGORIES = ['LAB_RESULT', 'PRESCRIPTION', 'IDENTITY', 'MEDICAL_LETTER', 'PROGRESS_PHOTO', 'OTHER'] as const;
 export const DOCUMENT_CONTENT_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as const;
 export const DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
 
@@ -719,6 +726,84 @@ export interface RoyalSummons {
   phonedAt?: string;
 }
 
+// ---------------------------------------------------------------------------
+// Just the Tip: the owner-led paid way in (Prick Score, Pillow Talk, Prick Plan, Proof in the Prick)
+// ---------------------------------------------------------------------------
+
+export const TIP_GOALS = ['WEIGHT', 'SKIN', 'ENERGY', 'RECOVERY', 'HORMONES', 'MIND', 'GUT'] as const;
+export type TipGoal = (typeof TIP_GOALS)[number];
+
+/** One person's Just the Tip, from the first tap to Proof in the Prick. Dates only, plus who their owner is. */
+export interface TipJourney {
+  id: string;
+  memberId: string;
+  goal: TipGoal;
+  startedAt: string;
+  updatedAt: string;
+  /** Marked by an owner until payments are connected. */
+  paidAt?: string;
+  /** The owner taking their Pillow Talk, set when they book. */
+  ownerId?: string;
+  ownerName?: string;
+  slotId?: string;
+  callAt?: string;
+  callDoneAt?: string;
+  planSentAt?: string;
+}
+
+export interface TipPhoto {
+  /** Which shot, from the goal's photo list (front, side, face-left...). */
+  angle: string;
+  documentId: string;
+}
+
+/** A Prick Score: the baseline before the call, then each Proof in the Prick. */
+export interface TipScore {
+  id: string;
+  memberId: string;
+  journeyId: string;
+  kind: 'BASELINE' | 'PROOF';
+  goal: TipGoal;
+  /** 0 to 10, where 10 is always the good end. */
+  ratings: Record<string, number>;
+  measures: Record<string, number>;
+  photos: TipPhoto[];
+  /** 0 to 100. */
+  score: number;
+  createdAt: string;
+}
+
+/** Written by the owner after Pillow Talk; shows in the member's account straight away. */
+export interface PrickPlan {
+  id: string;
+  memberId: string;
+  journeyId: string;
+  ownerId: string;
+  ownerName: string;
+  treatmentIds: string[];
+  why: string;
+  course: string;
+  expect: string;
+  sideEffects: string;
+  habits: string;
+  nextStep: string;
+  sentAt: string;
+  updatedAt: string;
+}
+
+/** A 30-minute Pillow Talk time an owner is free. Booked once a member takes it. */
+export interface PillowSlot {
+  id: string;
+  ownerId: string;
+  ownerName: string;
+  startsAt: string;
+  memberId?: string;
+  bookedAt?: string;
+  /** The owner took this time back before anyone booked it. */
+  removedAt?: string;
+  createdAt: string;
+}
+
 /** Someone on The Prick List: a first name, one way to reach them, where they came from and when they said yes. */
 export interface PrickListEntry {
   id: string;
@@ -891,6 +976,10 @@ export interface CollectionTypes {
   phoneCalls: PhoneCall;
   royalSummons: RoyalSummons;
   prickList: PrickListEntry;
+  tipJourneys: TipJourney;
+  tipScores: TipScore;
+  prickPlans: PrickPlan;
+  pillowSlots: PillowSlot;
 }
 
 export type Store = { [K in CollectionName]: Record<string, CollectionTypes[K]> };
@@ -1170,6 +1259,8 @@ export function visible(store: Store, actor: Actor): Store {
       for (const t of Object.values(store.treatments)) if (related.has(t.id)) out.treatments[t.id] = t;
       out.biomarkerDefinitions = { ...store.biomarkerDefinitions };
       out.users = filterRecords(store, 'users', (u) => u.id === actor.uid);
+      // Pillow Talk times anyone can book, plus their own booking. Nobody else's.
+      out.pillowSlots = filterRecords(store, 'pillowSlots', (s) => (!s.memberId && !s.removedAt) || s.memberId === actor.uid);
       return out;
     }
     case 'CLINICIAN': {
@@ -1184,6 +1275,8 @@ export function visible(store: Store, actor: Actor): Store {
       out.treatments = { ...store.treatments };
       out.biomarkerDefinitions = { ...store.biomarkerDefinitions };
       out.users = filterRecords(store, 'users', (u) => u.id === actor.uid);
+      // Their own Pillow Talk times, free and booked.
+      out.pillowSlots = filterRecords(store, 'pillowSlots', (s) => s.ownerId === actor.uid);
       return out;
     }
     case 'OPERATIONS': {
@@ -1257,6 +1350,13 @@ export function visible(store: Store, actor: Actor): Store {
       out.careTeams = { ...store.careTeams };
       out.corporateAccounts = { ...store.corporateAccounts };
       out.users = { ...store.users };
+      // Just the Tip is the owners' own service: the founder takes Pillow Talk calls, so sees each person's
+      // Prick Score, photos and plan. Screening answers and doctors' decisions still stay out.
+      out.tipJourneys = { ...store.tipJourneys };
+      out.tipScores = { ...store.tipScores };
+      out.prickPlans = { ...store.prickPlans };
+      out.pillowSlots = { ...store.pillowSlots };
+      out.documents = filterRecords(store, 'documents', (d) => d.category === 'PROGRESS_PHOTO');
       return out;
     }
     case 'CORPORATE_ADMIN': {

@@ -21,6 +21,8 @@ export const AUDIT_LIMIT = 100;
 export const ADMIN_RECORD_LIMIT = 2000;
 /** Upper bound on members loaded into one clinician workspace; anyone waiting is always loaded first. */
 export const CLINICIAN_MEMBER_LIMIT = 50;
+/** Pillow Talk times loaded at once. */
+export const SLOT_LIMIT = 500;
 
 type Reader = { get: (q: Query) => Promise<FirebaseFirestore.QuerySnapshot> };
 
@@ -86,11 +88,17 @@ export async function loadWorkspace(db: Firestore, actor: Actor): Promise<Store>
     case 'MEMBER': {
       merge(store, await loadMemberScope(db, actor.uid));
       await loadAll(db, r, store, 'biomarkerDefinitions');
+      // Pillow Talk times from now on; visible() keeps only the free ones and their own.
+      put(store, 'pillowSlots', await r.get(db.collection('pillowSlots').where('startsAt', '>=', new Date().toISOString()).limit(SLOT_LIMIT)));
       put(store, 'users', await db.collection('users').where('__name__', '==', actor.uid).get());
       break;
     }
     case 'CLINICIAN': {
-      for (const memberId of await assignedMemberIds(db, actor.uid)) merge(store, await loadMemberScope(db, memberId));
+      put(store, 'pillowSlots', await r.get(db.collection('pillowSlots').where('ownerId', '==', actor.uid).limit(SLOT_LIMIT)));
+      // Everyone she has a Pillow Talk with is loaded, even past the usual limit.
+      const booked = Object.values(store.pillowSlots).flatMap((s) => (s.memberId ? [s.memberId] : []));
+      const ids = new Set([...(await assignedMemberIds(db, actor.uid)), ...booked]);
+      for (const memberId of ids) merge(store, await loadMemberScope(db, memberId));
       await loadAll(db, r, store, 'treatments');
       await loadAll(db, r, store, 'biomarkerDefinitions');
       break;
@@ -142,6 +150,11 @@ export async function loadWorkspace(db: Firestore, actor: Actor): Promise<Store>
         r.get(db.collection('phoneCalls').orderBy('calledAt', 'desc').limit(ADMIN_RECORD_LIMIT)).then((s) => put(store, 'phoneCalls', s)),
         r.get(db.collection('royalSummons').orderBy('createdAt', 'desc').limit(ADMIN_RECORD_LIMIT)).then((s) => put(store, 'royalSummons', s)),
         r.get(db.collection('prickList').orderBy('createdAt', 'desc').limit(ADMIN_RECORD_LIMIT)).then((s) => put(store, 'prickList', s)),
+        loadAll(db, r, store, 'tipJourneys', ADMIN_RECORD_LIMIT),
+        loadAll(db, r, store, 'tipScores', ADMIN_RECORD_LIMIT),
+        loadAll(db, r, store, 'prickPlans', ADMIN_RECORD_LIMIT),
+        r.get(db.collection('pillowSlots').orderBy('startsAt', 'desc').limit(SLOT_LIMIT)).then((s) => put(store, 'pillowSlots', s)),
+        r.get(db.collection('documents').where('category', '==', 'PROGRESS_PHOTO').limit(ADMIN_RECORD_LIMIT)).then((s) => put(store, 'documents', s)),
         loadAll(db, r, store, 'treatments'),
         loadAll(db, r, store, 'inventory'),
         loadAll(db, r, store, 'operationalProfiles', ADMIN_RECORD_LIMIT),

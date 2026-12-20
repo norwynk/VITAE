@@ -9,7 +9,7 @@ import { Logo } from './Logo';
 const LINKS = [
   { href: '/#protocols', label: 'Peptide protocols' },
   { href: '/#how-it-works', label: 'How it works' },
-  { href: '/royal-prick', label: 'Royal Prick' },
+  { href: '/just-the-tip', label: 'Just the Tip' },
   { href: '/about', label: 'About us' },
 ];
 

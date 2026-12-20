@@ -42,6 +42,8 @@ import { clearPendingRequest, pendingRequest, useScreening } from '@/hooks/useSc
 import { OnRepeat, renewalsDue } from './OnRepeat';
 import { CONTACT } from '@/brand/contact';
 import { PushReminders } from './PushReminders';
+import { TipJourney, tipIntent } from '../tip/TipJourney';
+import { journeyOf } from '@/domain/tip';
 
 const TABS = ['Overview', 'Plan', 'Orders', 'Messages', 'My health'] as const;
 type Tab = (typeof TABS)[number];
@@ -59,11 +61,17 @@ export function MemberHome() {
     window.setTimeout(() => document.getElementById('my-pens')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   };
 
+  // Came in through Just the Tip (the page, or a link with ?tip=1): their account opens on it.
+  const [wantsTip] = useState(tipIntent);
+
   const member = workspace.store.members[workspace.actor.uid];
   if (!member) return <Notice tone="error">Your member record could not be found.</Notice>;
+  const tip = Boolean(journeyOf(workspace.store, member.id)) || wantsTip;
 
   if (!member.onboardedAt) {
     if (screening.complete) return <FinishScreening />;
+    // Just the Tip starts with a person, not a form: the screening comes after Pillow Talk.
+    if (tip) return <TipJourney />;
     return <ScreeningIntro resuming={Object.keys(screening.state.answers).length > 0} />;
   }
 
@@ -76,6 +84,7 @@ export function MemberHome() {
 
   return (
     <div className="stack member">
+      {tip && <TipJourney />}
       <FirstPrick />
       <UnsentRequest />
       <NextStep onGo={setTab} onAsk={ask} />
@@ -189,6 +198,9 @@ function ScreeningIntro({ resuming }: { resuming: boolean }) {
           {resuming ? 'Pick up where you left off' : 'Begin screening'}
         </a>
       </div>
+      <p className="small muted">
+        Here for Just the Tip? <a href="/app?tip=1">Start your Prick Score instead</a>, and talk to one of the owners first.
+      </p>
     </section>
   );
 }
