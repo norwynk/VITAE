@@ -42,8 +42,10 @@ import {
   isValidDate,
   localDate,
   HORMONE_BLOODS_STATUSES,
+  TIP_GOALS,
 } from './model';
 import { waitingOnClinician } from './waiting';
+import { SLOT_TIMES, TIP_GOAL_SPECS, journeyOf, prickPlanId, scoreFrom, slotId, slotStartsAt, tipJourneyId } from './tip';
 import { HH_BLOODS_NURSE, INTAKE_VERSION, type IntakeAnswers, isHappyHormones, validateIntake } from './intake';
 import { invalidAnswer, isFlagged, penQuestion } from './penQuestions';
 
@@ -400,6 +402,37 @@ export const commandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('releaseDelivered'), memberId: id, releaseId: id }),
   z.object({ type: z.literal('penReceived'), releaseId: id }),
   z.object({ type: z.literal('summonsStatus'), summonsId: id, status: z.enum(['PHONED', 'BOOKED', 'NOT_GOING_AHEAD']) }),
+  z.object({
+    type: z.literal('tipStart'),
+    goal: z.enum(TIP_GOALS),
+    firstName: requiredText(60),
+    lastName: text(60).default(''),
+    phone: z.string().trim().regex(/^[+\d\s()-]{9,24}$/, 'Enter a number we can phone'),
+    consents: z.object({ privacy: z.literal(true), terms: z.literal(true), healthData: z.literal(true) }),
+  }),
+  z.object({
+    type: z.literal('tipScore'),
+    kind: z.enum(['BASELINE', 'PROOF']),
+    ratings: z.record(z.string().max(40), z.number().int().min(0).max(10)),
+    measures: z.record(z.string().max(40), z.number().min(0).max(400)).default({}),
+    photos: z.array(z.object({ angle: z.string().max(40), documentId: id })).max(8).default([]),
+  }),
+  z.object({ type: z.literal('tipBook'), slotId: id }),
+  z.object({ type: z.literal('tipPaid'), memberId: id }),
+  z.object({ type: z.literal('tipCallDone'), memberId: id }),
+  z.object({
+    type: z.literal('tipPlan'),
+    memberId: id,
+    treatmentIds: z.array(id).max(3),
+    why: requiredText(3000),
+    course: text(3000),
+    expect: text(3000),
+    sideEffects: text(3000),
+    habits: text(3000),
+    nextStep: text(1000),
+  }),
+  z.object({ type: z.literal('slotsAdd'), date: dateString, times: z.array(z.enum(SLOT_TIMES as [string, ...string[]])).min(1).max(28) }),
+  z.object({ type: z.literal('slotRemove'), slotId: id }),
   z.object({ type: z.literal('prickListLeave'), entryId: id }),
   z.object({ type: z.literal('hormoneBloods'), memberId: id, status: z.enum(HORMONE_BLOODS_STATUSES) }),
 ]);
@@ -459,6 +492,14 @@ const COMMAND_ROLES: Record<CommandType, readonly Role[]> = {
   penReceived: ['MEMBER'],
   logCall: ['CLINICIAN'],
   summonsStatus: ['SUPER_ADMIN'],
+  tipStart: ['MEMBER'],
+  tipScore: ['MEMBER'],
+  tipBook: ['MEMBER'],
+  tipPaid: ['SUPER_ADMIN', 'CLINICIAN'],
+  tipCallDone: ['SUPER_ADMIN', 'CLINICIAN'],
+  tipPlan: ['SUPER_ADMIN', 'CLINICIAN'],
+  slotsAdd: ['SUPER_ADMIN', 'CLINICIAN'],
+  slotRemove: ['SUPER_ADMIN', 'CLINICIAN'],
   prickListLeave: ['SUPER_ADMIN'],
   hormoneBloods: ['SUPER_ADMIN', 'OPERATIONS'],
 };
@@ -497,6 +538,9 @@ export function commandMemberId(command: Command, actor: Actor): string | undefi
     case 'followup':
     case 'orderStatus':
     case 'hormoneBloods':
+    case 'tipPaid':
+    case 'tipCallDone':
+    case 'tipPlan':
       return command.memberId;
     case 'message':
       return actor.role === 'MEMBER' ? actor.uid : command.memberId;
@@ -505,6 +549,8 @@ export function commandMemberId(command: Command, actor: Actor): string | undefi
     case 'stockAdjust':
     case 'summonsStatus':
     case 'prickListLeave':
+    case 'slotsAdd':
+    case 'slotRemove':
       return undefined;
     default:
       return actor.uid;
@@ -1403,6 +1449,199 @@ export function applyCommand(current: Store, actor: Actor, input: unknown, ctx: 
       store.royalSummons[command.summonsId] = { ...summons, status: command.status, updatedAt: at, ...(command.status === 'PHONED' ? { phonedAt: at } : {}) };
       targets.push(command.summonsId);
       resultId = command.summonsId;
+      break;
+    }
+
+    case 'tipStart': {
+      const member = requireMember(store, actor.uid);
+      const jid = tipJourneyId(member.id);
+      const existing = store.tipJourneys[jid];
+      if (existing && Object.values(store.tipScores).some((x) => x.memberId === member.id)) {
+        fail('CONFLICT', 'Your Just the Tip has already started');
+      }
+      // Their screening fills these properly later; until then the owners need a name and a number.
+      if (!member.onboardedAt) {
+        Object.assign(member, { firstName: command.firstName, lastName: command.lastName || member.lastName, phone: command.phone, updatedAt: at });
+      } else if (!member.phone) {
+        Object.assign(member, { phone: command.phone, updatedAt: at });
+      }
+      targets.push(member.id);
+      for (const type of ['PRIVACY', 'TERMS', 'HEALTH_DATA'] as const) {
+        const cid = `${member.id}_${type}`;
+        if (store.consents[cid]?.granted && !store.consents[cid]?.withdrawnAt) continue;
+        store.consents[cid] = { id: cid, memberId: member.id, type, granted: true, version: CONSENT_VERSION, recordedAt: at };
+        targets.push(cid);
+      }
+      store.tipJourneys[jid] = existing ? { ...existing, goal: command.goal, updatedAt: at } : { id: jid, memberId: member.id, goal: command.goal, startedAt: at, updatedAt: at };
+      targets.push(jid);
+      touchProfile(store, member.id, at);
+      resultId = jid;
+      break;
+    }
+
+    case 'tipScore': {
+      const member = requireMember(store, actor.uid);
+      const journey = journeyOf(store, member.id);
+      if (!journey) fail('PRECONDITION', 'Start Just the Tip first');
+      const spec = TIP_GOAL_SPECS[journey.goal];
+      if (command.kind === 'BASELINE' && journey.callDoneAt) fail('CONFLICT', 'Your Prick Score is locked in once you have had your Pillow Talk');
+      if (command.kind === 'PROOF' && !journey.planSentAt) fail('PRECONDITION', 'Proof in the Prick opens once your Prick Plan is in');
+      const ratings: Record<string, number> = {};
+      for (const r of spec.ratings) {
+        const v = command.ratings[r.id];
+        if (v === undefined) fail('INVALID', `Rate your ${r.label.toLowerCase()}`);
+        ratings[r.id] = v;
+      }
+      const measures: Record<string, number> = {};
+      for (const m of spec.measures) {
+        const v = command.measures[m.id];
+        if (v === undefined) {
+          if (!m.optional) fail('INVALID', `Add your ${m.label.toLowerCase()}`);
+          continue;
+        }
+        if (v < m.min || v > m.max) fail('INVALID', `Check your ${m.label.toLowerCase()}: ${m.min} to ${m.max} ${m.unit}`);
+        measures[m.id] = Math.round(v * 10) / 10;
+      }
+      const photos: { angle: string; documentId: string }[] = [];
+      for (const p of spec.photos) {
+        const sent = command.photos.find((x) => x.angle === p.id);
+        if (!sent) {
+          if (!p.optional) fail('INVALID', `Add your ${p.label.toLowerCase()} photo`);
+          continue;
+        }
+        const doc = store.documents[sent.documentId];
+        if (!doc || doc.memberId !== member.id || doc.category !== 'PROGRESS_PHOTO' || doc.scanStatus !== 'CLEAN') fail('INVALID', `Upload your ${p.label.toLowerCase()} photo again`);
+        photos.push({ angle: p.id, documentId: doc.id });
+      }
+      const sid = ctx.newId('tsc');
+      store.tipScores[sid] = {
+        id: sid,
+        memberId: member.id,
+        journeyId: journey.id,
+        kind: command.kind,
+        goal: journey.goal,
+        ratings,
+        measures,
+        photos,
+        score: scoreFrom(journey.goal, ratings),
+        createdAt: at,
+      };
+      store.tipJourneys[journey.id] = { ...journey, updatedAt: at };
+      targets.push(sid, journey.id);
+      touchProfile(store, member.id, at);
+      resultId = sid;
+      break;
+    }
+
+    case 'tipBook': {
+      const member = requireMember(store, actor.uid);
+      const journey = journeyOf(store, member.id);
+      if (!journey) fail('PRECONDITION', 'Start Just the Tip first');
+      if (!Object.values(store.tipScores).some((x) => x.memberId === member.id && x.kind === 'BASELINE')) fail('PRECONDITION', 'Send your Prick Score first, so your owner can read it before the call');
+      if (journey.callDoneAt) fail('CONFLICT', 'You have already had your Pillow Talk');
+      const slot = store.pillowSlots[command.slotId];
+      if (!slot || slot.removedAt) fail('NOT_FOUND', 'That time has gone. Pick another one.');
+      if (slot.memberId && slot.memberId !== member.id) fail('CONFLICT', 'Someone just took that time. Pick another one.');
+      if (slot.startsAt <= new Date(ctx.now.getTime() + 60 * 60 * 1000).toISOString()) fail('PRECONDITION', 'That time is too soon. Pick one at least an hour away.');
+      // Moving to a new time frees the old one for someone else.
+      if (journey.slotId && journey.slotId !== slot.id) {
+        const old = store.pillowSlots[journey.slotId];
+        if (old && old.memberId === member.id) {
+          const { memberId: _m, bookedAt: _b, ...free } = old;
+          store.pillowSlots[old.id] = free;
+          targets.push(old.id);
+        }
+      }
+      store.pillowSlots[slot.id] = { ...slot, memberId: member.id, bookedAt: at };
+      store.tipJourneys[journey.id] = { ...journey, ownerId: slot.ownerId, ownerName: slot.ownerName, slotId: slot.id, callAt: slot.startsAt, updatedAt: at };
+      targets.push(slot.id, journey.id);
+      touchProfile(store, member.id, at);
+      resultId = slot.id;
+      break;
+    }
+
+    case 'tipPaid':
+    case 'tipCallDone': {
+      if (actor.role === 'CLINICIAN') requireAssignedClinician(store, actor, command.memberId);
+      const journey = journeyOf(store, command.memberId);
+      if (!journey) fail('NOT_FOUND', 'They have not started Just the Tip');
+      if (command.type === 'tipPaid') {
+        if (journey.paidAt) fail('CONFLICT', 'Already marked as paid');
+        store.tipJourneys[journey.id] = { ...journey, paidAt: at, updatedAt: at };
+      } else {
+        if (!journey.slotId) fail('PRECONDITION', 'They have not booked their Pillow Talk yet');
+        if (journey.callDoneAt) fail('CONFLICT', 'Already marked as done');
+        store.tipJourneys[journey.id] = { ...journey, callDoneAt: at, updatedAt: at };
+      }
+      targets.push(journey.id);
+      resultId = journey.id;
+      break;
+    }
+
+    case 'tipPlan': {
+      if (actor.role === 'CLINICIAN') requireAssignedClinician(store, actor, command.memberId);
+      const journey = journeyOf(store, command.memberId);
+      if (!journey) fail('NOT_FOUND', 'They have not started Just the Tip');
+      if (!journey.slotId) fail('PRECONDITION', 'Their plan comes after their Pillow Talk');
+      for (const tid of command.treatmentIds) if (!store.treatments[tid]) fail('INVALID', 'Pick pens from the range');
+      const pid = prickPlanId(command.memberId);
+      const existing = store.prickPlans[pid];
+      const owner = store.users[actor.uid];
+      const ownerName = owner?.displayName || journey.ownerName || 'PRICK';
+      const { type: _t, memberId: _m, ...draft } = command;
+      store.prickPlans[pid] = {
+        id: pid,
+        memberId: command.memberId,
+        journeyId: journey.id,
+        ownerId: actor.uid,
+        ownerName,
+        ...draft,
+        sentAt: existing?.sentAt ?? at,
+        updatedAt: at,
+      };
+      store.tipJourneys[journey.id] = { ...journey, callDoneAt: journey.callDoneAt ?? at, planSentAt: journey.planSentAt ?? at, updatedAt: at };
+      const nid = ctx.newId('ntf');
+      store.notifications[nid] = {
+        id: nid,
+        memberId: command.memberId,
+        kind: 'GENERAL',
+        title: existing ? 'Your Prick Plan was updated' : 'Your Prick Plan is in',
+        body: `${ownerName} has written up your Prick Plan. It is in your account.`,
+        read: false,
+        createdAt: at,
+      };
+      targets.push(pid, journey.id, nid);
+      resultId = pid;
+      break;
+    }
+
+    case 'slotsAdd': {
+      const owner = store.users[actor.uid];
+      const ownerName = owner?.displayName?.trim() || 'A PRICK owner';
+      const soon = new Date(ctx.now.getTime() + 60 * 60 * 1000).toISOString();
+      let added = 0;
+      for (const time of command.times) {
+        const startsAt = slotStartsAt(command.date, time);
+        if (startsAt <= soon) continue;
+        const sid = slotId(actor.uid, startsAt);
+        if (store.pillowSlots[sid] && !store.pillowSlots[sid].removedAt) continue;
+        store.pillowSlots[sid] = { id: sid, ownerId: actor.uid, ownerName, startsAt, createdAt: at };
+        targets.push(sid);
+        added++;
+      }
+      if (!added) fail('INVALID', 'Those times are already in, or have passed');
+      resultId = targets[0];
+      break;
+    }
+
+    case 'slotRemove': {
+      const slot = store.pillowSlots[command.slotId];
+      if (!slot || slot.removedAt) fail('NOT_FOUND', 'That time has already gone');
+      if (slot.ownerId !== actor.uid && actor.role !== 'SUPER_ADMIN') fail('FORBIDDEN', 'You can only remove your own times');
+      if (slot.memberId) fail('PRECONDITION', 'Someone has booked this time. Ask them to move it first.');
+      store.pillowSlots[slot.id] = { ...slot, removedAt: at };
+      targets.push(slot.id);
+      resultId = slot.id;
       break;
     }
 

@@ -13,7 +13,9 @@ import { type CommandResult, applyCommand, randomIdFactory } from '@/domain/comm
 import { DEMO_ESTABLISHED_MEMBER, DEMO_USERS, createFixtureStore } from '@/domain/fixtures';
 import { parseSummons, summonsRecord } from '@/domain/summons';
 import { listRecord, parseListEntry } from '@/domain/prickList';
-import { type Actor, type Role, type Store, ROLES, emptyStore, visible } from '@/domain/model';
+import { type Actor, type Role, type Store, DOCUMENT_MAX_BYTES, ROLES, activeAssignedMemberIds, emptyStore, visible } from '@/domain/model';
+import { DomainError } from '@/domain/commands';
+import { TIP_GOAL_SPECS, journeyOf } from '@/domain/tip';
 
 export const DEMO_COOKIE = 'demo_session';
 /** The member account this browser created through the questionnaire. */
@@ -204,6 +206,61 @@ export function demoSummons(input: unknown): Promise<void> {
     if (!record) return;
     store.royalSummons[record.id] = record;
     await writeStore(store);
+  });
+}
+
+const PHOTO_DIR = path.join(DEMO_DIR, 'photos');
+
+/** A demo Prick Score photo: the browser already shrank it to a JPEG. Kept on this machine only. */
+export function demoTipPhoto(actor: Actor, input: { dataUrl?: unknown; angle?: unknown }): Promise<{ id: string }> {
+  return exclusive(async () => {
+    if (actor.role !== 'MEMBER') throw new DomainError('FORBIDDEN', 'Only members send Prick Score photos');
+    const store = await readStore();
+    const journey = journeyOf(store, actor.uid);
+    if (!journey) throw new DomainError('PRECONDITION', 'Start Just the Tip first');
+    const shot = TIP_GOAL_SPECS[journey.goal].photos.find((p) => p.id === input.angle);
+    if (!shot) throw new DomainError('INVALID', 'Unknown photo');
+    const match = typeof input.dataUrl === 'string' ? /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(input.dataUrl) : null;
+    const bytes = match ? Buffer.from(match[1], 'base64') : Buffer.alloc(0);
+    if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) throw new DomainError('INVALID', 'Photos must be JPEG images');
+    if (bytes.length > DOCUMENT_MAX_BYTES) throw new DomainError('INVALID', 'Photos must be 10 MB or smaller');
+    const id = newId('doc');
+    await mkdir(PHOTO_DIR, { recursive: true });
+    await writeFile(path.join(PHOTO_DIR, `${id}.jpg`), bytes);
+    store.documents[id] = {
+      id,
+      memberId: actor.uid,
+      name: `Prick Score: ${shot.label}`,
+      category: 'PROGRESS_PHOTO',
+      contentType: 'image/jpeg',
+      sizeBytes: bytes.length,
+      storagePath: `demo/${id}.jpg`,
+      scanStatus: 'CLEAN',
+      uploadedAt: new Date().toISOString(),
+    };
+    await writeStore(store);
+    return { id };
+  });
+}
+
+/** Same rules as the live photos: their own, the founder, or their assigned clinician. */
+export function demoTipPhotos(actor: Actor, documentIds: unknown): Promise<{ photos: Record<string, string> }> {
+  return exclusive(async () => {
+    if (!Array.isArray(documentIds) || documentIds.length > 8) throw new DomainError('INVALID', 'Ask for up to 8 photos at a time');
+    const store = await readStore();
+    const photos: Record<string, string> = {};
+    for (const id of documentIds) {
+      const doc = typeof id === 'string' ? store.documents[id] : undefined;
+      if (!doc || doc.category !== 'PROGRESS_PHOTO') continue;
+      const allowed =
+        (actor.role === 'MEMBER' && actor.uid === doc.memberId) ||
+        actor.role === 'SUPER_ADMIN' ||
+        (actor.role === 'CLINICIAN' && activeAssignedMemberIds(store, actor.uid).has(doc.memberId));
+      if (!allowed) throw new DomainError('FORBIDDEN', 'You do not have access to these photos');
+      const bytes = await readFile(path.join(PHOTO_DIR, `${doc.id}.jpg`)).catch(() => null);
+      if (bytes) photos[doc.id] = `data:image/jpeg;base64,${bytes.toString('base64')}`;
+    }
+    return { photos };
   });
 }
 

@@ -5,7 +5,7 @@ import { useSide } from '@/hooks/useSide';
 import { BrandHero } from './brand/BrandHero';
 import { Explainer } from './brand/Explainer';
 import { HappyHormonesBand } from './brand/HappyHormonesBand';
-import { RoyalPrickBand } from './brand/RoyalPrickBand';
+import { JustTheTipBand } from './brand/JustTheTipBand';
 import { GoalCards } from './brand/GoalCards';
 import { RepeatScriptBand } from './brand/RepeatScriptBand';
 import { ClinicalTrustPanel, CoFounderQuote, EditorialStatement, FinalCta, HowItWorks, DesignedForWomen, LifestylePanel, PeptideProtocols, Reviews, SourceSection, SubscriptionPanel } from './brand/Sections';
@@ -36,7 +36,7 @@ export function HomePage() {
       <SourceSection />
       <PeptideProtocols />
       <HappyHormonesBand />
-      <RoyalPrickBand />
+      <JustTheTipBand />
       <RepeatScriptBand />
       <EditorialStatement top="A little prick." bottom="A lot more you.">
         <p>Pretty enough to show off. Serious enough to need a clinician&apos;s yes.</p>

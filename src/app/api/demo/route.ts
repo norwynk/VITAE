@@ -14,6 +14,8 @@ import {
   demoSignUp,
   demoSummons,
   demoPrickList,
+  demoTipPhoto,
+  demoTipPhotos,
   demoWorkspace,
   openSession,
   sealSession,
@@ -56,7 +58,7 @@ export async function POST(request: NextRequest) {
   const origin = request.headers.get('origin');
   if (origin && !sameHost(origin, request)) return error(403, 'Cross-origin request refused');
 
-  let body: { action?: string; role?: string; persona?: string; command?: unknown; summons?: unknown; entry?: unknown };
+  let body: { action?: string; role?: string; persona?: string; command?: unknown; summons?: unknown; entry?: unknown; dataUrl?: unknown; angle?: unknown; documentIds?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -132,6 +134,10 @@ export async function POST(request: NextRequest) {
       }
       case 'command':
         return json({ ok: true, ...(await demoExecute(actor, body.command)) });
+      case 'tipPhoto':
+        return json(await demoTipPhoto(actor, { dataUrl: body.dataUrl, angle: body.angle }));
+      case 'tipPhotos':
+        return json(await demoTipPhotos(actor, body.documentIds));
       case 'reset':
         await demoReset();
         // Everyone starts from the role picker; accounts created by sign-up no longer exist.

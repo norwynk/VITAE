@@ -38,7 +38,7 @@ describe('search engines', () => {
     expect(r.rules).toMatchObject({ allow: '/', disallow: ['/api/'] });
     const urls = sitemap().map((u) => u.url);
     expect(urls).toContain('https://www.prick.co.za/men');
-    expect(urls).toEqual(expect.arrayContaining(['https://www.prick.co.za/happy-hormones', 'https://www.prick.co.za/royal-prick']));
+    expect(urls).toEqual(expect.arrayContaining(['https://www.prick.co.za/happy-hormones', 'https://www.prick.co.za/just-the-tip']));
     expect(urls.some((u) => /\/(app|start|shop|pens|find-your-prick)/.test(u))).toBe(false);
   });
 

@@ -16,6 +16,7 @@ import { useScreening } from '@/hooks/useScreening';
 import { useShortlist } from '@/hooks/useShortlist';
 import { useRouter } from 'next/navigation';
 import { WorkspaceContext, type WorkspaceApi } from './workspace-context';
+import { tipIntent } from './tip/intent';
 
 type Flash = { tone: 'ok' | 'error'; text: string } | null;
 
@@ -158,6 +159,12 @@ function DemoRolePicker({ onChosen, note }: { onChosen: () => Promise<void>; not
         <button type="button" className="secondary" onClick={() => choose(PERSONAS[1])}>
           Established member
         </button>
+        {/* Just the Tip starts with an account, not the questionnaire. */}
+        {tipIntent() && (
+          <button type="button" className="secondary" onClick={() => void demoRepository.startSession('MEMBER', 'signup').then(onChosen)}>
+            New member: start Just the Tip
+          </button>
+        )}
       </div>
       <details>
         <summary className="small muted" style={{ cursor: 'pointer' }}>

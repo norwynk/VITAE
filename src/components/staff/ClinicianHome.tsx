@@ -16,6 +16,7 @@ import { IntakeReview } from '../screening/IntakeReview';
 import { Thread } from '../member/MemberHome';
 import { Badge, Card, Empty, Notice, fmtDateTime, formValues, humanise } from '../ui';
 import { useWorkspace } from '../workspace-context';
+import { JustTheTip } from './JustTheTip';
 
 export function ClinicianHome() {
   const { workspace } = useWorkspace();
@@ -33,9 +34,21 @@ export function ClinicianHome() {
   const escalated = Object.values(store.messageThreads).filter((t) => urgent.has(`msg_${t.id}`));
   const openRequests = Object.values(store.treatmentRequests).filter((r) => PENDING_REQUEST_STATUSES.includes(r.status));
 
+  const [view, setView] = useState<'screenings' | 'tip'>('screenings');
+  const tipCount = Object.keys(store.tipJourneys).length;
+
   return (
     <div className="stack">
       <h1>Clinician workspace</h1>
+      <div className="member-tabs" role="tablist" aria-label="Workspace">
+        <button type="button" role="tab" aria-selected={view === 'screenings'} className={view === 'screenings' ? 'is-current' : ''} onClick={() => setView('screenings')}>
+          Screenings and members
+        </button>
+        <button type="button" role="tab" aria-selected={view === 'tip'} className={view === 'tip' ? 'is-current' : ''} onClick={() => setView('tip')}>
+          Just the Tip{tipCount ? ` (${tipCount})` : ''}
+        </button>
+      </div>
+      {view === 'tip' ? <JustTheTip /> : <>
       {escalated.length > 0 && (
         <Notice tone="error">
           {escalated.length} escalated concern{escalated.length === 1 ? '' : 's'} need attention. Open the member to respond.
@@ -65,6 +78,7 @@ export function ClinicianHome() {
         </div>
       </Card>
       {selected && <MemberChart key={selected} memberId={selected} />}
+      </>}
     </div>
   );
 }

@@ -14,7 +14,8 @@ import type { Command } from '../../src/domain/commands';
 import { decisionEmail } from '../../src/domain/decisionEmail';
 import { isRepeatRoute } from '../../src/domain/intake';
 import { isFlagged, penQuestion } from '../../src/domain/penQuestions';
-import type { HealthAssessment, MemberRecord, MessageThread, PenRelease, Role } from '../../src/domain/model';
+import type { HealthAssessment, MemberRecord, MessageThread, PenRelease, PillowSlot, Role, TipJourney } from '../../src/domain/model';
+import { TIP_GOAL_SPECS, slotDay, slotTime } from '../../src/domain/tip';
 
 export const MAIL_LOGIN = defineSecret('MAIL_LOGIN');
 // The public site address (functions/.env SITE_URL); the App Hosting address until the domain is linked.
@@ -239,5 +240,71 @@ export async function notifyTeam(db: Firestore, command: Command, memberId: stri
     }
   } catch (e) {
     logger.warn('Team email failed', e);
+  }
+}
+
+/** Just the Tip: the owners hear about new people and bookings; the member hears when their plan is in. Never throws. */
+export async function notifyTip(db: Firestore, command: Command, memberId: string | undefined, resultId: string | undefined, isNewJourney: boolean) {
+  try {
+    if (!memberId) return;
+    if (command.type === 'tipStart' && isNewJourney) {
+      const member = (await db.doc(`members/${memberId}`).get()).data() as MemberRecord | undefined;
+      const name = member ? `${member.firstName} ${member.lastName}`.trim() : 'Someone';
+      await send(
+        await emailsFor(db, ['SUPER_ADMIN']),
+        `New Just the Tip: ${name}`,
+        [
+          `${name} has started Just the Tip (${TIP_GOAL_SPECS[command.goal].label.toLowerCase()}).`,
+          '',
+          ...contactLines(member),
+          '',
+          'Next for them: their Prick Score, then booking Pillow Talk. Mark them paid once the R399 is in.',
+          '',
+          `${SITE}/app?view=Just%20the%20Tip`,
+        ].join('\n'),
+      );
+    }
+    if (command.type === 'tipBook' && resultId) {
+      const slot = (await db.doc(`pillowSlots/${resultId}`).get()).data() as PillowSlot | undefined;
+      const journey = (await db.doc(`tipJourneys/tip_${memberId}`).get()).data() as TipJourney | undefined;
+      const member = (await db.doc(`members/${memberId}`).get()).data() as MemberRecord | undefined;
+      if (!slot || !journey) return;
+      const name = member ? `${member.firstName} ${member.lastName}`.trim() : 'Someone';
+      const owner = (await db.doc(`users/${slot.ownerId}`).get()).get('email') as string | undefined;
+      const admins = await emailsFor(db, ['SUPER_ADMIN']);
+      const when = `${slotDay(slot.startsAt)} at ${slotTime(slot.startsAt)}`;
+      await send(
+        [...new Set([...(owner ? [owner] : []), ...admins])],
+        `Pillow Talk booked: ${name}, ${when}`,
+        [
+          `${name} booked Pillow Talk with ${slot.ownerName}: ${when}.`,
+          `Goal: ${TIP_GOAL_SPECS[journey.goal].label}.`,
+          journey.paidAt ? 'Paid: yes.' : 'Paid: not yet. Sort the R399 before the call.',
+          '',
+          ...contactLines(member),
+          '',
+          `Their Prick Score and the call guide are in Just the Tip: ${SITE}/app?view=Just%20the%20Tip`,
+        ].join('\n'),
+      );
+    }
+    if (command.type === 'tipPlan') {
+      const member = (await db.doc(`members/${memberId}`).get()).data() as MemberRecord | undefined;
+      if (!member?.email) return;
+      await send(
+        [member.email],
+        'Your Prick Plan is in',
+        [
+          `Hi ${member.firstName || 'there'},`,
+          '',
+          'Your Prick Plan from Pillow Talk is in your account: your pen, how it runs, what to expect and the habits that make it work.',
+          '',
+          `Read it here: ${SITE}/app`,
+          '',
+          'PRICK',
+        ].join('\n'),
+      );
+    }
+  } catch (e) {
+    logger.warn('Just the Tip email failed', e);
   }
 }

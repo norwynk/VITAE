@@ -20,6 +20,7 @@ import {
   type OperationalProfile,
   type ProviderAssignment,
   type Role,
+  type PillowSlot,
   type PrickListEntry,
   type RoyalSummons,
   type UserRecord,
@@ -42,7 +43,9 @@ import { listRecord, parseListEntry } from '../../src/domain/prickList';
 import { SIGNED_URL_TTL_MS, assertDocumentAccess, validateDocumentRegistration } from '../../src/domain/documents';
 import { loadCatalogueScope, loadMemberScope, loadWorkspace } from './store';
 import { runReminderSweep } from './reminders';
-import { MAIL_LOGIN, emailsFor, notifyMemberDecision, notifyRoyalSummons, notifyTeam, send, sendTestEmail } from './mail';
+import { MAIL_LOGIN, emailsFor, notifyMemberDecision, notifyRoyalSummons, notifyTeam, notifyTip, send, sendTestEmail } from './mail';
+import { readTipPhotos, registerTipPhoto } from './photos';
+import { slotId, slotStartsAt, tipJourneyId } from '../../src/domain/tip';
 import { runWaitingSweep } from './waiting';
 
 initializeApp();
@@ -172,6 +175,7 @@ export const executeCommand = onCall({ ...callableOptions, secrets: [MAIL_LOGIN]
     const who = actor(request);
     const command = parseCommand(request.data);
     const memberId = commandMemberId(command, who);
+    let isNewJourney = false;
     const result = await db.runTransaction(async (tx) => {
       const before = memberId ? await loadMemberScope(db, memberId, tx) : await loadCatalogueScope(db, tx);
       if (command.type === 'prickListLeave') {
@@ -182,6 +186,16 @@ export const executeCommand = onCall({ ...callableOptions, secrets: [MAIL_LOGIN]
         const summons = await tx.get(db.doc(`royalSummons/${command.summonsId}`));
         if (summons.exists) before.royalSummons[summons.id] = { ...(summons.data() as RoyalSummons), id: summons.id };
       }
+      // Pillow Talk times live outside any one member's records: read the ones this command touches.
+      const slotIds: string[] = [];
+      if (command.type === 'tipBook') slotIds.push(command.slotId, before.tipJourneys[tipJourneyId(who.uid)]?.slotId ?? '');
+      if (command.type === 'slotRemove') slotIds.push(command.slotId);
+      if (command.type === 'slotsAdd') slotIds.push(...command.times.map((t) => slotId(who.uid, slotStartsAt(command.date, t))));
+      for (const sid of slotIds.filter(Boolean)) {
+        const slot = await tx.get(db.doc(`pillowSlots/${sid}`));
+        if (slot.exists) before.pillowSlots[slot.id] = { ...(slot.data() as PillowSlot), id: slot.id };
+      }
+      isNewJourney = command.type === 'tipStart' && !before.tipJourneys[tipJourneyId(who.uid)];
       // The acting user's own record, so approvals carry the clinician's name.
       const self = await tx.get(db.doc(`users/${who.uid}`));
       if (self.exists) before.users[who.uid] = { ...(self.data() as UserRecord), id: who.uid };
@@ -195,6 +209,7 @@ export const executeCommand = onCall({ ...callableOptions, secrets: [MAIL_LOGIN]
     await notifyTeam(db, command, memberId, result.resultId, who.role);
     // The member hears the moment their doctor decides.
     await notifyMemberDecision(db, command);
+    await notifyTip(db, command, memberId, result.resultId, isNewJourney);
     return { ok: true, ...result };
   } catch (e) {
     throw toHttpsError(e);
@@ -352,6 +367,42 @@ export const accessDocument = onCall(callableOptions, async (request) => {
       .file(doc.storagePath)
       .getSignedUrl({ action: 'read', expires: Date.now() + SIGNED_URL_TTL_MS });
     return { url, expiresInSeconds: SIGNED_URL_TTL_MS / 1000 };
+  } catch (e) {
+    throw toHttpsError(e);
+  }
+});
+
+/** A Prick Score photo, uploaded to the member's quarantine folder: cleaned, stored privately, recorded. */
+export const sendTipPhoto = onCall({ ...callableOptions, memory: '1GiB', timeoutSeconds: 60 }, async (request) => {
+  try {
+    const who = actor(request);
+    const id = newId('doc');
+    const result = await registerTipPhoto(db, who, request.data ?? {}, id, new Date());
+    await audit({ actorId: who.uid, actorRole: who.role, action: 'tip_photo_sent', memberId: who.uid, targets: [id] });
+    return result;
+  } catch (e) {
+    throw toHttpsError(e);
+  }
+});
+
+/** Prick Score photos for the member, the founder, or the member's assigned clinician. */
+export const getTipPhotos = onCall({ ...callableOptions, memory: '512MiB' }, async (request) => {
+  try {
+    const who = actor(request);
+    const assigned = async (memberId: string) =>
+      !(
+        await db
+          .collection('providerAssignments')
+          .where('clinicianId', '==', who.uid)
+          .where('memberId', '==', memberId)
+          .where('active', '==', true)
+          .limit(1)
+          .get()
+      ).empty;
+    const result = await readTipPhotos(db, who, request.data?.documentIds, assigned);
+    const ids = Object.keys(result.photos);
+    if (ids.length && who.role !== 'MEMBER') await audit({ actorId: who.uid, actorRole: who.role, action: 'tip_photos_viewed', targets: ids });
+    return result;
   } catch (e) {
     throw toHttpsError(e);
   }
