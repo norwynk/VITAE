@@ -10,6 +10,8 @@ interface ScrollFilmProps {
   label: string;
   /** How long the film runs, as shown on the button, like 0:50. */
   length: string;
+  /** A film with no sound track: no sound button, and Play just plays. */
+  silent?: boolean;
 }
 
 /**
@@ -18,7 +20,7 @@ interface ScrollFilmProps {
  * with sound by itself, so it starts silent with a button for the sound.
  * It only plays through once, and stays put if they paused it themselves.
  */
-export function ScrollFilm({ src, poster, width, height, className, label, length }: ScrollFilmProps) {
+export function ScrollFilm({ src, poster, width, height, className, label, length, silent = false }: ScrollFilmProps) {
   const video = useRef<HTMLVideoElement>(null);
   const [state, setState] = useState<'waiting' | 'playing' | 'refused' | 'ended'>('waiting');
   const [muted, setMuted] = useState(true);
@@ -58,7 +60,7 @@ export function ScrollFilm({ src, poster, width, height, className, label, lengt
   const playWithSound = () => {
     const film = video.current;
     if (!film) return;
-    film.muted = false;
+    if (!silent) film.muted = false;
     void film.play();
   };
   const soundOn = () => {
@@ -93,7 +95,7 @@ export function ScrollFilm({ src, poster, width, height, className, label, lengt
         height={height}
         aria-label={label}
       />
-      {state === 'playing' && muted && (
+      {state === 'playing' && muted && !silent && (
         <button type="button" className="film-sound" onClick={soundOn}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15 8.5a5 5 0 0 1 0 7M17.5 6a8.5 8.5 0 0 1 0 12" />
@@ -102,7 +104,7 @@ export function ScrollFilm({ src, poster, width, height, className, label, lengt
         </button>
       )}
       {(state === 'refused' || state === 'ended') && (
-        <button type="button" className="explainer__play" onClick={playWithSound} aria-label="Play the film with sound">
+        <button type="button" className="explainer__play" onClick={playWithSound} aria-label={silent ? 'Play the film' : 'Play the film with sound'}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M8 5.5v13l11-6.5z" />
           </svg>

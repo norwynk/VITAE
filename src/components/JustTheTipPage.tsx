@@ -7,6 +7,7 @@ import { TIP_GOALS, type TipGoal } from '@/domain/model';
 import { PILLOW_TALK_MINUTES, TIP_GOAL_SPECS, TIP_PRICE_RAND } from '@/domain/tip';
 import { EditorialStatement } from './brand/Sections';
 import { PenStage } from './brand/Pen';
+import { ScrollFilm } from './brand/ScrollFilm';
 import { BrandPage } from './site/BrandPage';
 import { FrameGuide } from './tip/TipShared';
 import { TIP_INTENT_KEY } from './tip/intent';
@@ -145,6 +146,31 @@ function BuiltAroundYou() {
   );
 }
 
+/** The 30-second film: every part of Just the Tip, one object at a time. Silent, words on screen. */
+function Film() {
+  return (
+    <section id="film" className="pkg-film section" aria-labelledby="film-title">
+      <div className="container">
+        <h2 id="film-title" className="display pkg-h2" data-reveal>
+          Thirty seconds. <span className="serif-i">The whole thing.</span>
+        </h2>
+        <div className="pkg-film__frame" data-reveal>
+          <ScrollFilm
+            className="pkg-film__video"
+            src="/video/just-the-tip.mp4"
+            poster="/video/just-the-tip.jpg"
+            width={1920}
+            height={1080}
+            length="0:30"
+            silent
+            label="Just the Tip: a 30-second film. Just the tip, before you commit to anything. Your Prick Score: your photos, your numbers. Pillow Talk: 30 minutes with one of PRICK's two owners. Your person. Your Prick Plan, written for you after your call. Proof in the Prick, a month in, side by side with where you started."
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function JustTheTipPage() {
   return (
     <BrandPage doors={false}>
@@ -176,6 +202,8 @@ export function JustTheTipPage() {
           <img className="pkg-royal" src="/brand/dick.jpg" alt="Dick, the PRICK mascot, in sunglasses and a PRICK t-shirt" width={1000} height={1000} />
         </div>
       </section>
+
+      <Film />
 
       <section className="section jtt-why">
         <div className="container narrow">
