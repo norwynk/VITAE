@@ -54,7 +54,9 @@ export function JustTheTip() {
 
   const now = new Date(opened).toISOString();
   const upcoming = Object.values(store.pillowSlots)
-    .filter((s) => s.memberId && s.startsAt >= new Date(opened - 60 * 60 * 1000).toISOString())
+    // Booked, not yet talked: a call marked done drops off, even if its time is still ahead.
+    .filter((s) => s.memberId && !s.removedAt && !store.tipJourneys[`tip_${s.memberId}`]?.callDoneAt)
+    .filter((s) => s.startsAt >= new Date(opened - 60 * 60 * 1000).toISOString())
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const shown = journeys.filter((j) => filter === 'ALL' || stages.get(j.memberId) === filter);
 
